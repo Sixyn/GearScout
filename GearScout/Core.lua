@@ -1,0 +1,436 @@
+local ADDON, ns = ...
+
+local DEFAULTS = { lookahead = 3, seen = {}, roles = {} }
+
+ns.SLOT_NAME = {
+    [1] = "Head", [2] = "Neck", [3] = "Shoulder", [5] = "Chest", [6] = "Waist",
+    [7] = "Legs", [8] = "Feet", [9] = "Wrist", [10] = "Hands", [11] = "Ring",
+    [12] = "Ring", [13] = "Trinket", [14] = "Trinket", [15] = "Back",
+    [16] = "Main Hand", [17] = "Off Hand", [18] = "Ranged / Relic",
+}
+
+local function Print(msg)
+    print("|cff33ff99GearScout|r: " .. msg)
+end
+ns.Print = Print
+
+---------------------------------------------------------------------------
+-- Which slot(s) an item goes in, for this class and role (nil = not for you)
+---------------------------------------------------------------------------
+local FIXED = {
+    INVTYPE_HEAD = {1}, INVTYPE_NECK = {2}, INVTYPE_SHOULDER = {3},
+    INVTYPE_CHEST = {5}, INVTYPE_ROBE = {5}, INVTYPE_WAIST = {6},
+    INVTYPE_LEGS = {7}, INVTYPE_FEET = {8}, INVTYPE_WRIST = {9},
+    INVTYPE_HAND = {10}, INVTYPE_FINGER = {11, 12}, INVTYPE_TRINKET = {13, 14},
+    INVTYPE_CLOAK = {15}, INVTYPE_WEAPONMAINHAND = {16},
+    INVTYPE_RANGED = {18}, INVTYPE_RANGEDRIGHT = {18}, INVTYPE_THROWN = {18},
+    INVTYPE_RELIC = {18},
+}
+local RANGED_LOC = { INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true }
+
+local function SlotsFor(loc, cr, rr)
+    if FIXED[loc] then return FIXED[loc] end
+    if loc == "INVTYPE_WEAPON" then return (cr.dual and rr.dual) and {16, 17} or {16} end
+    if loc == "INVTYPE_WEAPONOFFHAND" then return (cr.dual and rr.dual) and {17} or nil end
+    if loc == "INVTYPE_2HWEAPON" then return rr.twoHand and {16} or nil end
+    if loc == "INVTYPE_SHIELD" then return (cr.shield and rr.shield) and {17} or nil end
+    if loc == "INVTYPE_HOLDABLE" then return rr.holdable and {17} or nil end
+end
+
+-- Anything wearable at all, for remembering loot (role-independent)
+local function IsGear(loc)
+    return FIXED[loc] or loc == "INVTYPE_WEAPON" or loc == "INVTYPE_WEAPONOFFHAND"
+        or loc == "INVTYPE_2HWEAPON" or loc == "INVTYPE_SHIELD" or loc == "INVTYPE_HOLDABLE"
+end
+
+-- Pick up the current class, role and stat priorities before each scan
+local function Setup()
+    local role = ns.GetRole()
+    local _, class = UnitClass("player")
+    ns.role, ns.lastRole = role, role
+    ns.profile = ns.PROFILES[role] or ns.PROFILES.melee_str
+    ns.classRules = ns.CLASS_RULES[class] or ns.CLASS_RULES.WARRIOR
+    ns.roleRules = ns.ROLE_RULES[role] or ns.ROLE_RULES.melee_str
+end
+ns.Setup = Setup
+
+---------------------------------------------------------------------------
+-- Scoring
+---------------------------------------------------------------------------
+local function ScanText(link)
+    local out = {}
+    local ok, data = pcall(C_TooltipInfo.GetHyperlink, link)
+    if not ok or not data or not data.lines then return out end
+    local function add(k, v) if v then out[k] = (out[k] or 0) + tonumber(v) end end
+    for _, line in ipairs(data.lines) do
+        local t = line.leftText
+        if type(t) == "string" and not (issecretvalue and issecretvalue(t)) then
+            add("defense",     t:match("Increased Defense %+(%d+)"))
+            add("dodgePct",    t:match("chance to dodge an attack by (%d+)%%"))
+            add("parryPct",    t:match("chance to parry an attack by (%d+)%%"))
+            add("blockPct",    t:match("chance to block attacks with a shield by (%d+)%%"))
+            add("blockValue",  t:match("block value of your shield by (%d+)"))
+            add("blockValue",  t:match("^(%d+) Block$"))
+            add("hitPct",      t:match("chance to hit by (%d+)%%"))
+            add("critPct",     t:match("critical strike by (%d+)%%"))
+            add("attackPower", t:match("%+(%d+) Attack Power"))
+            add("rangedAP",    t:match("%+(%d+) ranged Attack Power"))
+            add("spellPower",  t:match("damage and healing done by magical spells and effects by up to (%d+)"))
+            add("healing",     t:match("healing done by spells and effects by up to (%d+)"))
+            add("mp5",         t:match("[Rr]estores (%d+) mana per 5 sec"))
+            add("spellHit",    t:match("chance to hit with spells by (%d+)%%"))
+            add("spellCrit",   t:match("critical strike with spells by (%d+)%%"))
+            add("armor",       t:match("^(%d+) Armor$"))
+        end
+    end
+    return out
+end
+
+local scoreCache = {}
+function ns.Score(link)
+    if not link then return 0 end
+    if scoreCache[link] then return scoreCache[link] end
+    local p = ns.profile
+    local loc = select(4, C_Item.GetItemInfoInstant(link))
+    local s = 0
+    local stats = C_Item.GetItemStats(link) or {}
+    for k, v in pairs(stats) do
+        local w
+        if k == "ITEM_MOD_DAMAGE_PER_SECOND_SHORT" then
+            w = RANGED_LOC[loc] and p.rangedDPS or p.meleeDPS
+        else
+            w = p.stats[k]
+        end
+        if w then s = s + v * w end
+    end
+    for k, v in pairs(ScanText(link)) do
+        if k == "armor" then
+            if not stats.RESISTANCE0_NAME then s = s + v * (p.stats.RESISTANCE0_NAME or 0) end
+        elseif p.text[k] then
+            s = s + v * p.text[k]
+        end
+    end
+    scoreCache[link] = s
+    return s
+end
+
+local function SlotScore(slot)
+    return ns.Score(GetInventoryItemLink("player", slot))
+end
+
+---------------------------------------------------------------------------
+-- Can this character actually use it?
+---------------------------------------------------------------------------
+local function CanUse(minLevel, loc, classID, subclassID)
+    local cr = ns.classRules
+    local lvl = UnitLevel("player")
+    if (minLevel or 0) > lvl + GearScoutDB.lookahead then return false end
+    if not SlotsFor(loc, cr, ns.roleRules) then return false end
+    if classID == Enum.ItemClass.Armor then
+        if loc == "INVTYPE_RELIC" then return cr.relic ~= nil and subclassID == cr.relic end
+        if subclassID == 0 then return true end -- necks, rings, trinkets, held-in-off-hand
+        if subclassID == 6 then return cr.shield == true end
+        local gate = math.max(lvl, minLevel or 0)
+        if subclassID == 4 then return cr.plateAt ~= nil and gate >= cr.plateAt end
+        if subclassID == 3 and cr.mailAt then return gate >= cr.mailAt end
+        return cr.armor[subclassID] == true
+    elseif classID == Enum.ItemClass.Weapon then
+        return cr.weapons[subclassID] == true
+    end
+    return false
+end
+
+---------------------------------------------------------------------------
+-- Where candidate items come from
+---------------------------------------------------------------------------
+ns.CanUse = CanUse
+ns.SlotsFor = SlotsFor
+
+local function AddCandidate(list, id, src, link)
+    if id then list[#list + 1] = { id = id, src = src, link = link } end
+end
+
+-- Everything from QuestieDB you can do soon: content no more than `lookahead`
+-- levels above you, and not so far below that it can't beat what you wear.
+local function FromDatabase(list, index)
+    local lvl, ahead = UnitLevel("player"), GearScoutDB.lookahead
+    local done = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted
+    for _, e in ipairs(index) do
+        if e.ready <= lvl + ahead and e.ready >= lvl - 12
+           and not (e.questID and done and done(e.questID)) then
+            list[#list + 1] = { id = e.id, src = e.src, ready = e.ready }
+        end
+    end
+end
+
+local function FromLearned(list)
+    for id, info in pairs(GearScoutDB.seen) do AddCandidate(list, id, info.src) end
+end
+
+local function FromBags(list)
+    if not C_Container then return end
+    for bag = 0, 4 do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) do
+            local link = C_Container.GetContainerItemLink(bag, slot)
+            if link then AddCandidate(list, C_Item.GetItemInfoInstant(link), "Already in your bags!", link) end
+        end
+    end
+end
+
+local function FromQuestLog(list)
+    if not (C_QuestLog and C_QuestLog.GetNumQuestLogEntries) then return end
+    pcall(function()
+        local prev = C_QuestLog.GetSelectedQuest and C_QuestLog.GetSelectedQuest()
+        for i = 1, C_QuestLog.GetNumQuestLogEntries() do
+            local info = C_QuestLog.GetInfo(i)
+            if info and not info.isHeader and info.questID then
+                C_QuestLog.SetSelectedQuest(info.questID)
+                local src = "Quest you have: " .. (info.title or "?")
+                for j = 1, (GetNumQuestLogChoices(info.questID) or 0) do
+                    local link = GetQuestLogItemLink("choice", j, info.questID)
+                    if link then AddCandidate(list, C_Item.GetItemInfoInstant(link), src, link) end
+                end
+                for j = 1, (GetNumQuestLogRewards(info.questID) or 0) do
+                    local link = GetQuestLogItemLink("reward", j, info.questID)
+                    if link then AddCandidate(list, C_Item.GetItemInfoInstant(link), src, link) end
+                end
+            end
+        end
+        if prev then C_QuestLog.SetSelectedQuest(prev) end
+    end)
+end
+
+---------------------------------------------------------------------------
+-- The scan
+---------------------------------------------------------------------------
+local function Evaluate(candidates)
+    wipe(scoreCache)
+    local lvl = UnitLevel("player")
+    local equippedIDs, best = {}, {}
+    for slot = 1, 18 do
+        local id = GetInventoryItemID("player", slot)
+        if id then equippedIDs[id] = true end
+    end
+
+    for _, c in ipairs(candidates) do
+        local name, link, _, _, minLevel, _, _, _, loc, icon, _, classID, subclassID =
+            C_Item.GetItemInfo(c.link or c.id)
+        if name and not equippedIDs[c.id] and CanUse(minLevel, loc, classID, subclassID) then
+            link = c.link or link
+            local slots = SlotsFor(loc, ns.classRules, ns.roleRules)
+            local slot, cur
+            if loc == "INVTYPE_2HWEAPON" then
+                slot, cur = 16, SlotScore(16) + SlotScore(17) -- a two-hander replaces both hands
+            else
+                for _, s in ipairs(slots) do -- compare against the weaker ring/trinket/hand
+                    local sc = SlotScore(s)
+                    if cur == nil or sc < cur then cur, slot = sc, s end
+                end
+            end
+            local gain = ns.Score(link) - cur
+            if gain > 0.5 then
+                local prev = best[c.id]
+                local readyAt = math.max(minLevel or 0, c.ready or 0)
+                -- one entry per item: bags first, then whichever source you can do soonest
+                local better = not prev or c.src:find("bags")
+                    or (not prev.src:find("bags") and readyAt < (prev.readyAt or 999))
+                if better then
+                    best[c.id] = {
+                        link = link, icon = icon, src = c.src, gain = gain,
+                        pct = cur > 0 and (gain / cur * 100) or nil,
+                        slot = slot, group = slots[1], readyAt = readyAt,
+                        later = readyAt > lvl and readyAt or nil,
+                    }
+                end
+            end
+        end
+    end
+
+    local sorted = {}
+    for _, v in pairs(best) do sorted[#sorted + 1] = v end
+    table.sort(sorted, function(a, b)
+        if (a.later ~= nil) ~= (b.later ~= nil) then return a.later == nil end -- usable now first
+        return a.gain > b.gain
+    end)
+
+    -- top two overall, preferring different slots
+    local picks = { sorted[1] }
+    for i = 2, #sorted do
+        if sorted[i].group ~= sorted[1].group then picks[2] = sorted[i]; break end
+    end
+    if not picks[2] then picks[2] = sorted[2] end
+
+    -- best two per slot, for the browser
+    local bySlot = {}
+    for _, v in ipairs(sorted) do
+        local g = bySlot[v.group]
+        if not g then g = {}; bySlot[v.group] = g end
+        if #g < 2 then g[#g + 1] = v end
+    end
+    return picks, #sorted, bySlot
+end
+
+local function Progress(text)
+    if ns.OnProgress then ns.OnProgress(text) end
+    if ns.OnBrowserProgress then ns.OnBrowserProgress(text) end
+end
+
+local scanning = false
+local queue = {}
+
+local function LoadAndEvaluate(candidates)
+    local pending, finished = #candidates, false
+    local function finish()
+        if finished then return end
+        finished, scanning = true, false
+        local picks, total, bySlot = Evaluate(candidates)
+        local callbacks = queue
+        queue = {}
+        for _, cb in ipairs(callbacks) do cb(picks, total, bySlot) end
+    end
+    if pending == 0 then return finish() end
+    for _, c in ipairs(candidates) do
+        local item = Item:CreateFromItemID(c.id)
+        if item:IsItemEmpty() then
+            pending = pending - 1
+        else
+            item:ContinueOnItemLoad(function()
+                pending = pending - 1
+                if pending <= 0 then finish() end
+            end)
+        end
+    end
+    if pending <= 0 then finish() end
+    C_Timer.After(10, finish) -- don't wait forever on items the server never sends
+end
+
+function ns.Scan(onDone)
+    if onDone then queue[#queue + 1] = onDone end
+    if scanning then return end
+    if InCombatLockdown() then
+        if not ns.pendingScan then Print("I'll check once you're out of combat.") end
+        ns.pendingScan = true
+        return
+    end
+    scanning = true
+    Setup()
+    ns.BuildIndex(function(i, n)
+        Progress(("Reading the game database... %d%%"):format(i / n * 100))
+    end, function(index)
+        ns.lastIndexSize = #index
+        local candidates = {}
+        FromDatabase(candidates, index); FromLearned(candidates)
+        FromQuestLog(candidates); FromBags(candidates)
+        ns.lastCandidates = #candidates
+        Progress("Comparing " .. #candidates .. " items to your gear...")
+        LoadAndEvaluate(candidates)
+    end)
+end
+
+local function RefreshAll()
+    if ns.Refresh then ns.Refresh() end
+    if ns.RefreshBrowser then ns.RefreshBrowser() end
+end
+ns.RefreshAll = RefreshAll
+
+---------------------------------------------------------------------------
+-- Learning: remember gear you see drop in dungeons and quest rewards offered
+---------------------------------------------------------------------------
+local function Learn(link, src)
+    if not link or (issecretvalue and issecretvalue(link)) then return end
+    local id, _, _, loc = C_Item.GetItemInfoInstant(link)
+    if id and IsGear(loc) and not GearScoutDB.seen[id] then
+        GearScoutDB.seen[id] = { src = src }
+    end
+end
+
+local function DungeonName()
+    local name, instanceType = GetInstanceInfo()
+    if instanceType == "party" then return name end
+end
+
+local ev = CreateFrame("Frame")
+for _, e in ipairs({ "ADDON_LOADED", "LOOT_OPENED", "CHAT_MSG_LOOT", "QUEST_DETAIL", "QUEST_COMPLETE",
+                     "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED",
+                     "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED", "CHARACTER_POINTS_CHANGED" }) do
+    pcall(ev.RegisterEvent, ev, e) -- not every event exists on every client
+end
+ev:SetScript("OnEvent", function(_, event, arg1)
+    if event == "ADDON_LOADED" then
+        if arg1 ~= ADDON then return end
+        GearScoutDB = GearScoutDB or {}
+        for k, v in pairs(DEFAULTS) do if GearScoutDB[k] == nil then GearScoutDB[k] = v end end
+        GearScoutDB.allow2H = nil -- replaced by roles
+    elseif event == "LOOT_OPENED" then
+        local dn = DungeonName()
+        if dn then for i = 1, GetNumLootItems() do Learn(GetLootSlotLink(i), dn) end end
+    elseif event == "CHAT_MSG_LOOT" then
+        local dn = DungeonName()
+        if dn and type(arg1) == "string" and not (issecretvalue and issecretvalue(arg1)) then
+            for link in arg1:gmatch("|c.-|Hitem:.-|h|r") do Learn(link, dn) end
+        end
+    elseif event == "QUEST_DETAIL" or event == "QUEST_COMPLETE" then
+        local src = "Quest: " .. (GetTitleText() or "?")
+        for i = 1, (GetNumQuestChoices() or 0) do Learn(GetQuestItemLink("choice", i), src) end
+        for i = 1, (GetNumQuestRewards() or 0) do Learn(GetQuestItemLink("reward", i), src) end
+    elseif event == "PLAYER_LEVEL_UP" then
+        C_Timer.After(1, function() Print("Ding! Type /gearup to see your best upgrades.") end)
+        RefreshAll()
+    elseif event == "PLAYER_EQUIPMENT_CHANGED" then
+        RefreshAll()
+    elseif event == "PLAYER_TALENT_UPDATE" or event == "TRAIT_CONFIG_UPDATED" or event == "CHARACTER_POINTS_CHANGED" then
+        if ns.lastRole and ns.GetRole() ~= ns.lastRole then RefreshAll() end
+    elseif event == "PLAYER_REGEN_ENABLED" and ns.pendingScan then
+        ns.pendingScan = nil; ns.Scan()
+    end
+end)
+
+---------------------------------------------------------------------------
+-- Slash commands
+---------------------------------------------------------------------------
+SLASH_GEARSCOUT1 = "/gearup"
+SLASH_GEARSCOUT2 = "/gearscout"
+SlashCmdList.GEARSCOUT = function(msg)
+    local cmd, arg = (msg or ""):lower():match("^(%S*)%s*(.-)$")
+    if cmd == "" then
+        ns.Toggle()
+    elseif cmd == "ui" then
+        ns.ToggleBrowser()
+    elseif cmd == "ahead" and tonumber(arg) then
+        GearScoutDB.lookahead = tonumber(arg)
+        Print("Now looking " .. arg .. " levels ahead.")
+        RefreshAll()
+    elseif cmd == "role" then
+        local pick
+        if arg == "auto" then
+            ns.SetRole(nil)
+        else
+            for _, r in ipairs(ns.ROLES) do
+                if r == arg or r:gsub("_", "") == arg or ns.ROLE_NAME[r]:lower():find(arg, 1, true) == 1 then pick = r end
+            end
+            if not pick or arg == "" then
+                Print("Roles: auto, tank, melee_str, melee_agi, ranged, caster, healer")
+                Print("Now scoring as: " .. ns.RoleLabel())
+                return
+            end
+            ns.SetRole(pick)
+        end
+        Print("Now scoring as: " .. ns.RoleLabel())
+        RefreshAll()
+    elseif cmd == "spec" then
+        local pts = ns.TalentPoints()
+        Print("Talent points per tree: " .. (pts and table.concat(pts, " / ") or "couldn't read them"))
+        Print("Scoring as: " .. ns.RoleLabel())
+    elseif cmd == "verify" then
+        ns.Scan(function()
+            local learned = 0
+            for _ in pairs(GearScoutDB.seen) do learned = learned + 1 end
+            Print("Quest & dungeon data from: " .. (ns.indexSource or "?"))
+            Print(("Database sources: %d | Learned items: %d | Checked this scan: %d (level %d, looking %d ahead)")
+                :format(ns.lastIndexSize or 0, learned, ns.lastCandidates or 0, UnitLevel("player"), GearScoutDB.lookahead))
+            Print("Scoring as: " .. ns.RoleLabel())
+        end)
+    else
+        Print("/gearup — top 2 upgrades | /gearup ui — browse every slot | /gearup role — show or set your role | /gearup ahead N — look N levels ahead | /gearup spec — talent check | /gearup verify — data check")
+    end
+end

@@ -1,0 +1,275 @@
+local _, ns = ...
+
+-- /gearup ui — one row per gear slot: what you're wearing, then the two best
+-- upgrades and where to get them.
+
+local SLOTS = {
+    { id = 1,  name = "Head",      key = "HeadSlot" },
+    { id = 2,  name = "Neck",      key = "NeckSlot" },
+    { id = 3,  name = "Shoulders", key = "ShoulderSlot" },
+    { id = 15, name = "Back",      key = "BackSlot" },
+    { id = 5,  name = "Chest",     key = "ChestSlot" },
+    { id = 9,  name = "Wrists",    key = "WristSlot" },
+    { id = 10, name = "Hands",     key = "HandsSlot" },
+    { id = 6,  name = "Waist",     key = "WaistSlot" },
+    { id = 7,  name = "Legs",      key = "LegsSlot" },
+    { id = 8,  name = "Feet",      key = "FeetSlot" },
+    { id = 11, name = "Rings",     key = "Finger0Slot",  pair = 12 },
+    { id = 13, name = "Trinkets",  key = "Trinket0Slot", pair = 14 },
+    { id = 16, name = "Main Hand", key = "MainHandSlot" },
+    { id = 17, name = "Off Hand",  key = "SecondaryHandSlot" },
+    { id = 18, name = "Ranged",    key = "RangedSlot" },
+}
+
+local ROW_H, LABEL_W, CELL_W, GAP = 56, 80, 246, 6
+local WIDTH = 16 + LABEL_W + 3 * (CELL_W + GAP) + 30
+local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
+
+local f = CreateFrame("Frame", "GearScoutBrowser", UIParent, "BackdropTemplate")
+f:SetSize(WIDTH, 600)
+f:SetPoint("CENTER")
+f:SetFrameStrata("DIALOG")
+f:SetMovable(true)
+f:EnableMouse(true)
+f:RegisterForDrag("LeftButton")
+f:SetScript("OnDragStart", f.StartMoving)
+f:SetScript("OnDragStop", f.StopMovingOrSizing)
+f:SetClampedToScreen(true)
+f:SetBackdrop({
+    bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = true, tileSize = 16, edgeSize = 16,
+    insets = { left = 4, right = 4, top = 4, bottom = 4 },
+})
+f:SetBackdropColor(0.03, 0.03, 0.05, 0.95)
+f:Hide()
+tinsert(UISpecialFrames, "GearScoutBrowser")
+
+local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+title:SetPoint("TOPLEFT", 14, -12)
+
+local roleBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+roleBtn:SetSize(230, 22)
+roleBtn:SetPoint("TOPRIGHT", -36, -10)
+roleBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine("Scoring role")
+    GameTooltip:AddLine("Click to cycle: Auto (from your talents), then each role.", 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+roleBtn:SetScript("OnLeave", GameTooltip_Hide)
+
+local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+close:SetPoint("TOPRIGHT", -2, -2)
+
+-- Column headers
+local function Header(text, x)
+    local h = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    h:SetPoint("TOPLEFT", x, -42)
+    h:SetText(text)
+end
+Header("Slot", 14)
+Header("You're wearing", 14 + LABEL_W)
+Header("|cff00ff00Upgrade 1|r", 14 + LABEL_W + (CELL_W + GAP))
+Header("|cff00ff00Upgrade 2|r", 14 + LABEL_W + 2 * (CELL_W + GAP))
+
+local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+scroll:SetPoint("TOPLEFT", 10, -62)
+scroll:SetPoint("BOTTOMRIGHT", -30, 42)
+local content = CreateFrame("Frame", nil, scroll)
+content:SetSize(WIDTH - 40, #SLOTS * ROW_H)
+scroll:SetScrollChild(content)
+
+local status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+status:SetPoint("BOTTOMLEFT", 14, 16)
+
+local rescan = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+rescan:SetSize(90, 22)
+rescan:SetPoint("BOTTOMRIGHT", -12, 10)
+rescan:SetText("Rescan")
+
+local onlyUp = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+onlyUp:SetSize(24, 24)
+onlyUp:SetPoint("RIGHT", rescan, "LEFT", -150, 0)
+local onlyText = onlyUp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+onlyText:SetPoint("LEFT", onlyUp, "RIGHT", 2, 0)
+onlyText:SetText("Only slots with upgrades")
+
+---------------------------------------------------------------------------
+-- A cell: icon + name + two lines of detail, with a tooltip on hover
+---------------------------------------------------------------------------
+local function MakeCell(parent, x, kind)
+    local c = CreateFrame("Button", nil, parent, "BackdropTemplate")
+    c:SetSize(CELL_W, ROW_H - 6)
+    c:SetPoint("LEFT", x, 0)
+    c:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
+    if kind == "upgrade" then c:SetBackdropColor(0.1, 0.35, 0.1, 0.25)
+    else c:SetBackdropColor(1, 1, 1, 0.05) end
+
+    c.icon = c:CreateTexture(nil, "ARTWORK")
+    c.icon:SetSize(36, 36)
+    c.icon:SetPoint("LEFT", 4, 0)
+    local function Line(font, y)
+        local fs = c:CreateFontString(nil, "OVERLAY", font)
+        fs:SetPoint("TOPLEFT", c.icon, "TOPRIGHT", 6, y)
+        fs:SetWidth(CELL_W - 50)
+        fs:SetJustifyH("LEFT")
+        fs:SetWordWrap(false)
+        return fs
+    end
+    c.name = Line("GameFontNormalSmall", 0)
+    c.line2 = Line("GameFontHighlightSmall", -13)
+    c.line3 = Line("GameFontDisableSmall", -25)
+
+    c:SetScript("OnEnter", function(self)
+        if not self.link then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetHyperlink(self.link)
+        GameTooltip:Show()
+    end)
+    c:SetScript("OnLeave", GameTooltip_Hide)
+    c:SetScript("OnClick", function(self)
+        if not self.link then return end
+        if IsModifiedClick("CHATLINK") then ChatEdit_InsertLink(self.link)
+        elseif IsModifiedClick("DRESSUP") then DressUpItemLink(self.link) end
+    end)
+
+    function c:Set(link, icon, l2, l3)
+        self.link = link
+        self.icon:SetTexture(icon or QUESTION)
+        self.icon:SetDesaturated(not link)
+        self.name:SetText(link or "|cff808080—|r")
+        self.line2:SetText(l2 or "")
+        self.line3:SetText(l3 or "")
+    end
+    return c
+end
+
+local rows = {}
+for i, s in ipairs(SLOTS) do
+    local r = CreateFrame("Frame", nil, content)
+    r:SetSize(WIDTH - 40, ROW_H)
+    if i % 2 == 0 then
+        local bg = r:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(1, 1, 1, 0.03)
+    end
+    r.label = r:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    r.label:SetPoint("LEFT", 6, 0)
+    r.label:SetText(s.name)
+    r.cur = MakeCell(r, LABEL_W, "current")
+    r.opt1 = MakeCell(r, LABEL_W + (CELL_W + GAP), "upgrade")
+    r.opt2 = MakeCell(r, LABEL_W + 2 * (CELL_W + GAP), "upgrade")
+    r.slot = s
+    rows[i] = r
+end
+
+---------------------------------------------------------------------------
+-- Filling it in
+---------------------------------------------------------------------------
+local function EmptyIcon(key)
+    local ok, _, tex = pcall(GetInventorySlotInfo, key)
+    return ok and tex or QUESTION
+end
+
+-- For rings and trinkets, show the weaker one: that's the one an upgrade replaces.
+local function Current(s)
+    local slot = s.id
+    if s.pair then
+        local a = ns.Score(GetInventoryItemLink("player", s.id))
+        local b = ns.Score(GetInventoryItemLink("player", s.pair))
+        if b < a then slot = s.pair end
+    end
+    return slot, GetInventoryItemLink("player", slot)
+end
+
+local function UpgradeText(p)
+    local gain = ("|cff00ff00+%.1f|r score"):format(p.gain)
+    if p.pct then gain = gain .. (" (+%d%%)"):format(p.pct) end
+    if p.later then gain = gain .. ("  |cffffd100at level %d|r"):format(p.later) end
+    return gain, p.src
+end
+
+local lastBySlot = {}
+local function Render()
+    local y, shown = 0, 0
+    for _, r in ipairs(rows) do
+        local s = r.slot
+        local opts = lastBySlot[s.id] or {}
+        if onlyUp:GetChecked() and #opts == 0 then
+            r:Hide()
+        else
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", 0, -y)
+            y = y + ROW_H
+            shown = shown + 1
+            r:Show()
+
+            local slot, link = Current(s)
+            if link then
+                local note = s.pair and "your weaker one" or nil
+                r.cur:Set(link, GetInventoryItemTexture("player", slot),
+                    ("Score %.1f"):format(ns.Score(link)), note)
+            else
+                r.cur:Set(nil, EmptyIcon(s.key), "|cffff5555Nothing equipped|r")
+            end
+
+            for i, cell in ipairs({ r.opt1, r.opt2 }) do
+                local p = opts[i]
+                if p then
+                    cell:Set(p.link, p.icon, UpgradeText(p))
+                    cell:SetAlpha(1)
+                else
+                    cell:Set(nil, nil, i == 1 and "No upgrade found" or "")
+                    cell:SetAlpha(i == 1 and 0.6 or 0.3)
+                end
+            end
+        end
+    end
+    content:SetHeight(math.max(y, 1))
+    return shown
+end
+
+local function OnScan(_, total, bySlot)
+    lastBySlot = bySlot or {}
+    local withUp = 0
+    for _ in pairs(lastBySlot) do withUp = withUp + 1 end
+    Render()
+    status:SetText(("Level %d · %d slot%s with upgrades · hover for details, Shift-click to link, Ctrl-click to preview")
+        :format(UnitLevel("player"), withUp, withUp == 1 and "" or "s"))
+end
+
+function ns.RefreshBrowser()
+    if not f:IsShown() then return end
+    title:SetText("GearScout — " .. (UnitName("player") or ""))
+    local role, why = ns.GetRole()
+    roleBtn:SetText(("Role: %s%s"):format(ns.ROLE_NAME[role] or role, why == "set by you" and "" or " (auto)"))
+    status:SetText("Checking your gear...")
+    ns.Scan(OnScan)
+end
+
+function ns.OnBrowserProgress(text)
+    if f:IsShown() then status:SetText(text) end
+end
+
+function ns.ToggleBrowser()
+    if f:IsShown() then f:Hide() else f:Show(); ns.RefreshBrowser() end
+end
+
+onlyUp:SetScript("OnClick", Render)
+rescan:SetScript("OnClick", ns.RefreshBrowser)
+
+-- Auto -> tank -> melee_str -> ... -> healer -> Auto
+roleBtn:SetScript("OnClick", function()
+    local role, why = ns.GetRole()
+    local nextRole
+    if why ~= "set by you" then
+        nextRole = ns.ROLES[1]
+    else
+        for i, r in ipairs(ns.ROLES) do
+            if r == role then nextRole = ns.ROLES[i + 1] end -- nil after the last = back to Auto
+        end
+    end
+    ns.SetRole(nextRole)
+    ns.RefreshAll()
+end)

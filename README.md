@@ -1,0 +1,39 @@
+# GearScout
+
+A World of Warcraft: Forever addon that checks your gear and shows the best upgrades you can get soon, from quests and dungeons, scored for your class and spec.
+
+## Install
+
+1. Go to **[Releases](../../releases/latest)** and download `GearScout-x.y.z.zip`.
+2. Unzip it into `World of Warcraft\_forever_\Interface\AddOns`, so you end up with `...\AddOns\GearScout\GearScout.toc`.
+3. Restart WoW (not just `/reload`) and make sure **GearScout** is ticked in the AddOns list.
+
+Questie is **not** required. GearScout ships with its own copy of the quest and dungeon data. If you do have Questie installed, GearScout reads Questie directly, since that stays current.
+
+## Use
+
+| Command | What it does |
+|---|---|
+| `/gearup` | Small window with your two best upgrades |
+| `/gearup ui` | Every gear slot: what you're wearing, then upgrades 1 and 2 and where to get them |
+| `/gearup role` | Show your role, or set one: `tank`, `melee`, `ranged`, `caster`, `healer`, `auto` |
+| `/gearup ahead N` | How many levels ahead to look (default 3) |
+| `/gearup spec` | Show the talent points GearScout read, for troubleshooting |
+| `/gearup verify` | Show where the data came from and how many items were checked |
+
+In the `/gearup ui` window: hover for the tooltip, **Shift-click** to link in chat, **Ctrl-click** to preview on your character, and click the **Role** button to switch roles.
+
+## How it works
+
+- **Role:** read from your talents (the tree with the most points). A Protection warrior scores as a tank, Enhancement shaman as strength melee, Restoration shaman as a healer, and so on. You can override it per character.
+- **What you can use:** each class's armor types (including mail and plate at 40), weapon types, shields, dual wielding and relics.
+- **Near future only:** quests no more than 3 levels above you; dungeons judged by their bosses' level. Quests you've already turned in are skipped.
+- **Also checks** your bags, the quests in your log, and gear it has seen drop in your dungeon runs.
+
+It's a read-only UI addon: it never clicks, equips or buys anything for you, never sends messages, and doesn't run in combat.
+
+## Credits and license
+
+Quest and dungeon data comes from [Questie](https://github.com/Questie/Questie) / QuestieDB, © the Questie team, GPL-3.0 (see `GearScout/LICENSE-QuestieData.md`). Talent-tree detection on Forever follows the approach used by ForeverAuras.
+
+GearScout is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE).
