@@ -175,7 +175,20 @@ function ns.SetRole(role) -- nil = back to automatic
     GearScoutDB.roles[CharKey()] = role
 end
 
+-- Which stat-weight profile to score with: your spec's own profile, or for a
+-- role you chose yourself, your class's version of that role.
+function ns.GetProfileKey()
+    local _, class = UnitClass("player")
+    local role, why = ns.GetRole()
+    local idx = ns.DetectSpec()
+    local specKey = idx and ns.SPEC_PROFILE[class] and ns.SPEC_PROFILE[class][idx]
+    if specKey and TREE_ROLE[class] and TREE_ROLE[class][idx] == role then return specKey end
+    local classRoles = ns.CLASS_ROLE_PROFILE[class]
+    return (classRoles and classRoles[role]) or role
+end
+
 function ns.RoleLabel()
     local role, why = ns.GetRole()
-    return ("%s (%s)"):format(ns.ROLE_NAME[role] or role, why)
+    local profile = ns.PROFILES[ns.GetProfileKey()]
+    return ("%s, scored as %s (%s)"):format(ns.ROLE_NAME[role] or role, profile and profile.label or role, why)
 end

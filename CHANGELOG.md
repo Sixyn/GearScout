@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0
+- **Stat weights per spec:** 27 profiles (every spec, plus Feral bear tank) built from Icy Veins' WoW Forever stat priorities, adjusted for leveling
+- Tanks: Stamina now clearly beats Armor and avoidance (Armor was overvalued, so mostly-armor items no longer look like big upgrades)
+- Protection Paladin values Spell Power and Intellect, Enhancement values Intellect, and Feral values weapon DPS most, as in Forever
+- Reads more of Forever's tooltip wording (expertise, haste, school spell damage), and never counts a stat twice
+- New `/gs item` command: Shift-click an item after it to see how it scores, stat by stat, against what you're wearing
+
 ## 0.6.0
 - **Biggest upgrade:** the top of `/gs ui` shows the single item that would improve you the most right now
 - **Best places to go:** ranks dungeons and questing zones by how many of your slots they'd upgrade, with the total gain; hover a place to see every upgrade there

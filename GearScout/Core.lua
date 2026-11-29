@@ -48,7 +48,8 @@ local function Setup()
     local role = ns.GetRole()
     local _, class = UnitClass("player")
     ns.role, ns.lastRole = role, role
-    ns.profile = ns.PROFILES[role] or ns.PROFILES.melee_str
+    ns.profileKey = ns.GetProfileKey()
+    ns.profile = ns.PROFILES[ns.profileKey] or ns.PROFILES[role] or ns.PROFILES.melee_str
     ns.classRules = ns.CLASS_RULES[class] or ns.CLASS_RULES.WARRIOR
     ns.roleRules = ns.ROLE_RULES[role] or ns.ROLE_RULES.melee_str
 end
@@ -57,61 +58,101 @@ ns.Setup = Setup
 ---------------------------------------------------------------------------
 -- Scoring
 ---------------------------------------------------------------------------
+-- Stat key -> short name (str, agi, hit, ...), from Data.lua
+local KEY_TO_SHORT = {}
+for short, keys in pairs(ns.STAT_KEYS) do
+    for _, k in ipairs(keys) do KEY_TO_SHORT[k] = short end
+end
+
+-- Classic-style "Equip:" lines and other tooltip text. Each pattern adds to a
+-- short stat name; percentages are per 1%. Forever's wording may differ a
+-- little from Classic, so the patterns are kept loose.
+local TEXT_PATTERNS = {
+    { "def",    "Increased Defense %+(%d+)" },
+    { "def",    "%+(%d+) Defense" },
+    { "dodge",  "dodge an attack by (%d+)%%" },
+    { "dodge",  "[Dd]odge [Cc]hance by (%d+)%%" },
+    { "parry",  "parry an attack by (%d+)%%" },
+    { "parry",  "[Pp]arry [Cc]hance by (%d+)%%" },
+    { "block",  "block attacks with a shield by (%d+)%%" },
+    { "block",  "[Bb]lock [Cc]hance by (%d+)%%" },
+    { "blockv", "block value of your shield by (%d+)" },
+    { "blockv", "^(%d+) Block$" },
+    { "hit",    "chance to hit[^%d]* by (%d+)%%" },
+    { "hit",    "[Hh]it [Cc]hance by (%d+)%%" },
+    { "crit",   "critical strike[^%d]* by (%d+)%%" },
+    { "crit",   "[Cc]ritical [Ss]trike [Cc]hance by (%d+)%%" },
+    { "exp",    "dodged or parried by (%d+)%%" },
+    { "exp",    "[Ee]xpertise by (%d+)%%" },
+    { "haste",  "attack and casting speed by (%d+)%%" },
+    { "haste",  "[Hh]aste by (%d+)%%" },
+    { "ap",     "%+(%d+) Attack Power" },
+    { "rap",    "%+(%d+) ranged Attack Power" },
+    { "sp",     "damage and healing done by magical spells and effects by up to (%d+)" },
+    { "sp",     "%+(%d+) Spell Power" },
+    { "heal",   "healing done by spells and effects by up to (%d+)" },
+    { "heal",   "%+(%d+) Healing" },
+    { "mp5",    "[Rr]estores (%d+) mana per 5 sec" },
+    { "mp5",    "(%d+) [Mm]ana [Pp]er 5" },
+    { "armor",  "^(%d+) Armor$" },
+}
+
 local function ScanText(link)
-    local out = {}
+    local out, schools = {}, {}
     local ok, data = pcall(C_TooltipInfo.GetHyperlink, link)
-    if not ok or not data or not data.lines then return out end
-    local function add(k, v) if v then out[k] = (out[k] or 0) + tonumber(v) end end
+    if not ok or not data or not data.lines then return out, schools end
     for _, line in ipairs(data.lines) do
         local t = line.leftText
         if type(t) == "string" and not (issecretvalue and issecretvalue(t)) then
-            add("defense",     t:match("Increased Defense %+(%d+)"))
-            add("dodgePct",    t:match("chance to dodge an attack by (%d+)%%"))
-            add("parryPct",    t:match("chance to parry an attack by (%d+)%%"))
-            add("blockPct",    t:match("chance to block attacks with a shield by (%d+)%%"))
-            add("blockValue",  t:match("block value of your shield by (%d+)"))
-            add("blockValue",  t:match("^(%d+) Block$"))
-            add("hitPct",      t:match("chance to hit by (%d+)%%"))
-            add("critPct",     t:match("critical strike by (%d+)%%"))
-            add("attackPower", t:match("%+(%d+) Attack Power"))
-            add("rangedAP",    t:match("%+(%d+) ranged Attack Power"))
-            add("spellPower",  t:match("damage and healing done by magical spells and effects by up to (%d+)"))
-            add("healing",     t:match("healing done by spells and effects by up to (%d+)"))
-            add("mp5",         t:match("[Rr]estores (%d+) mana per 5 sec"))
-            add("spellHit",    t:match("chance to hit with spells by (%d+)%%"))
-            add("spellCrit",   t:match("critical strike with spells by (%d+)%%"))
-            add("armor",       t:match("^(%d+) Armor$"))
+            for _, pat in ipairs(TEXT_PATTERNS) do
+                local v = t:match(pat[2])
+                if v then out[pat[1]] = (out[pat[1]] or 0) + tonumber(v); break end
+            end
+            -- "Increases damage done by Shadow spells and effects by up to 12."
+            local school, amount = t:match("damage done by (%a+) spells and effects by up to (%d+)")
+            if school then schools[school] = (schools[school] or 0) + tonumber(amount) end
         end
     end
-    return out
+    return out, schools
+end
+
+-- How much each stat on an item is worth under the current profile:
+-- returns total, and a list of { short, amount, points }.
+function ns.Breakdown(link)
+    local p = ns.profile
+    local loc = select(4, C_Item.GetItemInfoInstant(link))
+    local amounts = {}
+    local stats = C_Item.GetItemStats(link) or {}
+    for k, v in pairs(stats) do
+        local short = KEY_TO_SHORT[k]
+        if k == "ITEM_MOD_DAMAGE_PER_SECOND_SHORT" then short = RANGED_LOC[loc] and "rangedDPS" or "meleeDPS" end
+        if short then amounts[short] = (amounts[short] or 0) + v end
+    end
+    -- Tooltip text only fills in stats the item data didn't report, so nothing counts twice
+    local text, schools = ScanText(link)
+    for short, v in pairs(text) do
+        if amounts[short] == nil then amounts[short] = v end
+    end
+    local total, parts = 0, {}
+    for short, v in pairs(amounts) do
+        local pts = v * (p[short] or 0)
+        total = total + pts
+        parts[#parts + 1] = { short, v, pts }
+    end
+    for school, v in pairs(schools) do
+        local w = (p.school and p.school[school] or 0) * (p.sp or 0)
+        total = total + v * w
+        parts[#parts + 1] = { "school", v, v * w, school }
+    end
+    table.sort(parts, function(a, b) return a[3] > b[3] end)
+    return total, parts
 end
 
 local scoreCache = {}
 function ns.Score(link)
     if not link then return 0 end
-    if scoreCache[link] then return scoreCache[link] end
-    local p = ns.profile
-    local loc = select(4, C_Item.GetItemInfoInstant(link))
-    local s = 0
-    local stats = C_Item.GetItemStats(link) or {}
-    for k, v in pairs(stats) do
-        local w
-        if k == "ITEM_MOD_DAMAGE_PER_SECOND_SHORT" then
-            w = RANGED_LOC[loc] and p.rangedDPS or p.meleeDPS
-        else
-            w = p.stats[k]
-        end
-        if w then s = s + v * w end
-    end
-    for k, v in pairs(ScanText(link)) do
-        if k == "armor" then
-            if not stats.RESISTANCE0_NAME then s = s + v * (p.stats.RESISTANCE0_NAME or 0) end
-        elseif p.text[k] then
-            s = s + v * p.text[k]
-        end
-    end
-    scoreCache[link] = s
-    return s
+    if not scoreCache[link] then scoreCache[link] = (ns.Breakdown(link)) end
+    return scoreCache[link]
 end
 
 -- Adds where an upgrade comes from to the bottom of an item tooltip.
@@ -444,7 +485,58 @@ end)
 SLASH_GEARSCOUT1 = "/gs"
 SLASH_GEARSCOUT2 = "/gearup"
 SLASH_GEARSCOUT3 = "/gearscout"
+-- /gs item <shift-click an item>: how GearScout scores it, stat by stat
+local function ExplainItem(link)
+    Setup()
+    local item = Item:CreateFromItemLink(link)
+    if item:IsItemEmpty() then Print("That doesn't look like an item link."); return end
+    item:ContinueOnItemLoad(function()
+        local _, itemLink, _, _, minLevel, _, _, _, loc, _, _, classID, subclassID = C_Item.GetItemInfo(link)
+        itemLink = itemLink or link
+        local function Show(l, title)
+            local total, parts = ns.Breakdown(l)
+            Print(("%s %s: |cffffffff%.1f|r"):format(title, l, total))
+            for _, part in ipairs(parts) do
+                local short, amount, pts = part[1], part[2], part[3]
+                local name = short == "school" and (part[4] .. " spell damage") or (ns.STAT_LABEL[short] or short)
+                local color = pts > 0 and "|cff00ff00" or "|cff808080"
+                print(("   %s: %s  ->  %s%.1f|r"):format(name, amount, color, pts))
+            end
+            return total
+        end
+        Print("Scoring as " .. (ns.profile.label or "?") .. ". Change with /gs role.")
+        local score = Show(itemLink, "Item")
+        local slots = SlotsFor(loc, ns.classRules, ns.roleRules)
+        if not slots then
+            Print("|cffff5555Your class or role can't use this in any slot.|r")
+            return
+        end
+        if not CanUse(minLevel, loc, classID, subclassID) then
+            Print("|cffffd100Note: you can't use this yet (class rules or level).|r")
+        end
+        -- Compare with what it would replace (the weaker ring/trinket; both hands for a two-hander)
+        local slot, cur, curLink = slots[1], nil, nil
+        for _, sl in ipairs(slots) do
+            local l = GetInventoryItemLink("player", sl)
+            local sc = ns.Score(l)
+            if cur == nil or sc < cur then cur, slot, curLink = sc, sl, l end
+        end
+        if loc == "INVTYPE_2HWEAPON" then
+            cur = ns.Score(GetInventoryItemLink("player", 16)) + ns.Score(GetInventoryItemLink("player", 17))
+        end
+        if curLink then Show(curLink, "Wearing") else Print("Wearing: nothing in that slot") end
+        local gain = score - (cur or 0)
+        Print(("Change: %s%+.1f|r"):format(gain >= 0 and "|cff00ff00" or "|cffff5555", gain))
+    end)
+end
+
 SlashCmdList.GEARSCOUT = function(msg)
+    local itemArg = (msg or ""):match("^%s*[Ii][Tt][Ee][Mm]%s+(.+)$")
+    if itemArg then
+        local link = itemArg:match("|c.-|Hitem:.-|h.-|h|r") or itemArg:match("|Hitem:.-|h.-|h")
+        if link then ExplainItem(link) else Print("Usage: /gs item, then Shift-click an item into the chat box.") end
+        return
+    end
     local cmd, arg = (msg or ""):lower():match("^(%S*)%s*(.-)$")
     if cmd == "" then
         ns.Toggle()
@@ -485,6 +577,6 @@ SlashCmdList.GEARSCOUT = function(msg)
             Print("Scoring as: " .. ns.RoleLabel())
         end)
     else
-        Print("/gs — top 2 upgrades | /gs ui — browse every slot | /gs role — show or set your role | /gs ahead N — look N levels ahead | /gs spec — talent check | /gs verify — data check  (/gearup works too)")
+        Print("/gs — top 2 upgrades | /gs ui — browse every slot | /gs role — show or set your role | /gs ahead N — look N levels ahead | /gs item [item] — how an item scores | /gs spec — talent check | /gs verify — data check  (/gearup works too)")
     end
 end

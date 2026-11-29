@@ -23,6 +23,7 @@ Every command also works as `/gearup` (handy if another addon, such as GearScore
 | `/gs` | Small window with your two best upgrades |
 | `/gs ui` | Your **biggest upgrade**, the **best places to go** (dungeons and quest zones ranked by how many slots they'd upgrade), then every gear slot: what you're wearing, upgrades 1 and 2, and where to get them |
 | `/gs role` | Show your role, or set one: `tank`, `melee`, `ranged`, `caster`, `healer`, `auto` |
+| `/gs item` + Shift-click an item | How that item scores for you, stat by stat, compared with what you're wearing |
 | `/gs ahead N` | How many levels ahead to look (default 3) |
 | `/gs spec` | Show the talent points GearScout read, for troubleshooting |
 | `/gs verify` | Show where the data came from and how many items were checked |
@@ -31,6 +32,7 @@ In the `/gs ui` window: hover for the tooltip, **Shift-click** to link in chat, 
 
 ## How it works
 
+- **Stat weights for every spec:** 27 profiles based on Icy Veins' WoW Forever stat priorities, adjusted for leveling (more Stamina and weapon damage, less Hit). Use `/gs item` to see exactly how an item was scored.
 - **Role:** read from your talents (the tree with the most points). A Protection warrior scores as a tank, Enhancement shaman as strength melee, Restoration shaman as a healer, and so on. You can override it per character.
 - **What you can use:** each class's armor types (including mail and plate at 40), weapon types, shields, dual wielding and relics.
 - **Near future only:** quests no more than 3 levels above you; dungeons judged by their bosses' level. Quests you've already turned in are skipped.
