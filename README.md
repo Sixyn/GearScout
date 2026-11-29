@@ -23,6 +23,7 @@ Every command also works as `/gearup` (handy if another addon, such as GearScore
 | `/gs` | Small window with your two best upgrades |
 | `/gs ui` | Your **biggest upgrade**, the **best places to go** (dungeons and quest zones ranked by how many slots they'd upgrade), then every gear slot: what you're wearing, upgrades 1 and 2, and where to get them |
 | `/gs role` | Show your role, or set one: `tank`, `melee`, `ranged`, `caster`, `healer`, `auto` |
+| `/gs minimap` | Hide or show the minimap button (hover it for your biggest upgrade and best place to go; left-click `/gs ui`, right-click `/gs`, drag to move) |
 | `/gs tooltip` | Turn the comparison on item tooltips on or off |
 | `/gs item` + Shift-click an item | How that item scores for you, stat by stat, compared with what you're wearing |
 | `/gs ahead N` | How many levels ahead to look (default 3) |

@@ -379,6 +379,7 @@ local function LoadAndEvaluate(candidates)
         if finished then return end
         finished, scanning = true, false
         local picks, total, bySlot, extra = Evaluate(candidates)
+        ns.lastExtra, ns.lastStale = extra, false -- for the minimap tooltip
         local callbacks = queue
         queue = {}
         for _, cb in ipairs(callbacks) do cb(picks, total, bySlot, extra) end
@@ -423,6 +424,7 @@ function ns.Scan(onDone)
 end
 
 local function RefreshAll()
+    ns.lastStale = true -- gear, level or role changed: the minimap tooltip rescans next time
     if ns.Refresh then ns.Refresh() end
     if ns.RefreshBrowser then ns.RefreshBrowser() end
 end
@@ -447,7 +449,8 @@ end
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "ADDON_LOADED", "LOOT_OPENED", "CHAT_MSG_LOOT", "QUEST_DETAIL", "QUEST_COMPLETE",
                      "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED",
-                     "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED", "CHARACTER_POINTS_CHANGED" }) do
+                     "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED", "CHARACTER_POINTS_CHANGED",
+                     "BAG_UPDATE_DELAYED", "QUEST_ACCEPTED", "QUEST_TURNED_IN" }) do
     pcall(ev.RegisterEvent, ev, e) -- not every event exists on every client
 end
 ev:SetScript("OnEvent", function(_, event, arg1)
@@ -475,6 +478,8 @@ ev:SetScript("OnEvent", function(_, event, arg1)
         RefreshAll()
     elseif event == "PLAYER_TALENT_UPDATE" or event == "TRAIT_CONFIG_UPDATED" or event == "CHARACTER_POINTS_CHANGED" then
         if ns.lastRole and ns.GetRole() ~= ns.lastRole then RefreshAll() end
+    elseif event == "BAG_UPDATE_DELAYED" or event == "QUEST_ACCEPTED" or event == "QUEST_TURNED_IN" then
+        ns.lastStale = true -- new items or quests: rescan next time the minimap tooltip shows
     elseif event == "PLAYER_REGEN_ENABLED" and ns.pendingScan then
         ns.pendingScan = nil; ns.Scan()
     end
@@ -683,6 +688,8 @@ SlashCmdList.GEARSCOUT = function(msg)
         end
         Print("Now scoring as: " .. ns.RoleLabel())
         RefreshAll()
+    elseif cmd == "minimap" then
+        ns.ToggleMinimapButton()
     elseif cmd == "tooltip" then
         GearScoutDB.tooltip = GearScoutDB.tooltip == false
         Print("Item tooltips " .. (GearScoutDB.tooltip and "now show" or "no longer show") .. " the GearScout comparison. (GearScout's own windows always do.)")
@@ -700,6 +707,6 @@ SlashCmdList.GEARSCOUT = function(msg)
             Print("Scoring as: " .. ns.RoleLabel())
         end)
     else
-        Print("/gs — top 2 upgrades | /gs ui — browse every slot | /gs role — show or set your role | /gs ahead N — look N levels ahead | /gs item [item] — how an item scores | /gs tooltip — comparison on item tooltips on/off | /gs spec — talent check | /gs verify — data check  (/gearup works too)")
+        Print("/gs — top 2 upgrades | /gs ui — browse every slot | /gs role — show or set your role | /gs ahead N — look N levels ahead | /gs item [item] — how an item scores | /gs tooltip — comparison on item tooltips on/off | /gs minimap — show/hide the minimap button | /gs spec — talent check | /gs verify — data check  (/gearup works too)")
     end
 end

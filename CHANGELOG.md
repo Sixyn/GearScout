@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0
+- **Minimap button:** hover it to see your biggest upgrade and the best place to go; left-click for `/gs ui`, right-click for `/gs`, drag to move it around the minimap. `/gs minimap` hides or shows it
+- GearScout is also in the minimap's addon menu (addon compartment)
+
 ## 0.8.0
 - **Comparison on every item tooltip:** hover any item (bags, loot, quest rewards, chat links, GearScout's windows) to see how it compares with what you're wearing for your spec, with the biggest stat differences listed. Turn it off with `/gs tooltip`
 - **Click an item** in GearScout's windows to print the full `/gs item` breakdown in chat
