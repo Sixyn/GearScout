@@ -1,7 +1,7 @@
 local _, ns = ...
 
 local f = CreateFrame("Frame", "GearScoutFrame", UIParent, "BackdropTemplate")
-f:SetSize(380, 170)
+f:SetSize(380, 184)
 f:SetPoint("CENTER")
 f:SetFrameStrata("DIALOG")
 f:SetMovable(true)
@@ -30,6 +30,7 @@ close:SetPoint("TOPRIGHT", -2, -2)
 local status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 status:SetPoint("BOTTOMLEFT", 12, 12)
 status:SetJustifyH("LEFT")
+status:SetWidth(270)
 
 local rescan = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
 rescan:SetSize(80, 20)
@@ -66,7 +67,7 @@ for i = 1, 2 do
     rows[i] = r
 end
 
-local function Show(picks, total)
+local function Show(picks, total, _, extra)
     for i, r in ipairs(rows) do
         local p = picks[i]
         if p then
@@ -86,7 +87,13 @@ local function Show(picks, total)
     if total == 0 then
         status:SetText("No upgrades found yet — run some dungeons and I'll learn more.")
     else
-        status:SetText(("%d possible upgrade%s found. Hover for details."):format(total, total == 1 and "" or "s"))
+        local P = extra and extra.places and extra.places[1]
+        local line = ("%d possible upgrade%s found."):format(total, total == 1 and "" or "s")
+        if P then
+            line = line .. ("\nBest place to go: |cffffd100%s|r (%d upgrade%s). /gs ui for more.")
+                :format(P.name, P.count, P.count == 1 and "" or "s")
+        end
+        status:SetText(line)
     end
 end
 

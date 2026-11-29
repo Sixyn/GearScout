@@ -19,7 +19,7 @@ Every command also works as `/gearup` (handy if another addon, such as GearScore
 | Command | What it does |
 |---|---|
 | `/gs` | Small window with your two best upgrades |
-| `/gs ui` | Every gear slot: what you're wearing, then upgrades 1 and 2 and where to get them |
+| `/gs ui` | Your **biggest upgrade**, the **best places to go** (dungeons and quest zones ranked by how many slots they'd upgrade), then every gear slot: what you're wearing, upgrades 1 and 2, and where to get them |
 | `/gs role` | Show your role, or set one: `tank`, `melee`, `ranged`, `caster`, `healer`, `auto` |
 | `/gs ahead N` | How many levels ahead to look (default 3) |
 | `/gs spec` | Show the talent points GearScout read, for troubleshooting |

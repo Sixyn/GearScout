@@ -35,6 +35,7 @@ for _, id in ipairs(Item.GetAllIds()) do
       q[#q+1] = Quest.Get(qid, "requiredRaces") or 0
       q[#q+1] = Quest.Get(qid, "requiredClasses") or 0
       q[#q+1] = S(Quest.Get(qid, "name") or tostring(qid))
+      q[#q+1] = math.max(Quest.Get(qid, "zoneOrSort") or 0, 0)
       nq = nq + 1
     end
     local drops = Item.Get(id, "npcDrops")
@@ -73,7 +74,7 @@ ns.BUNDLED = {{
   source = "QuestieDB {meta[b"version"].decode()}",
   races = {{ Horde = {int(O.races.Horde)}, Alliance = {int(O.races.Alliance)} }},
   classes = {{ {classes} }},
-  -- quest rewards, 6 per entry: itemID, questID, readyLevel, requiredRaces, requiredClasses, questName (string index)
+  -- quest rewards, 7 per entry: itemID, questID, readyLevel, requiredRaces, requiredClasses, questName (string index), zone area ID (0 = none)
   q = {nums(O.q)},
   -- dungeon drops, 3 per entry: itemID, readyLevel, source (string index)
   d = {nums(O.d)},

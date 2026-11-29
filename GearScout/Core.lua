@@ -176,13 +176,16 @@ local function FromDatabase(list, index)
         if e.ready <= lvl + ahead and e.ready >= lvl - 12
            and not (dungeon and offLimits[dungeon])
            and not (e.questID and done and done(e.questID)) then
-            list[#list + 1] = { id = e.id, src = e.src, ready = e.ready }
+            list[#list + 1] = { id = e.id, src = e.src, ready = e.ready, place = e.place }
         end
     end
 end
 
 local function FromLearned(list)
-    for id, info in pairs(GearScoutDB.seen) do AddCandidate(list, id, info.src) end
+    for id, info in pairs(GearScoutDB.seen) do
+        AddCandidate(list, id, info.src)
+        if not info.src:find("^Quest") then list[#list].place = info.src end -- loot: the dungeon
+    end
 end
 
 local function FromBags(list)
@@ -257,7 +260,7 @@ local function Evaluate(candidates)
                         link = link, icon = icon, src = c.src, gain = gain,
                         pct = cur > 0 and (gain / cur * 100) or nil,
                         slot = slot, group = slots[1], readyAt = readyAt,
-                        later = readyAt > lvl and readyAt or nil,
+                        later = readyAt > lvl and readyAt or nil, place = c.place,
                     }
                 end
             end
@@ -285,7 +288,39 @@ local function Evaluate(candidates)
         if not g then g = {}; bySlot[v.group] = g end
         if #g < 2 then g[#g + 1] = v end
     end
-    return picks, #sorted, bySlot
+    -- Where to go: for each place, its best upgrade per slot; rank by slots covered, then total gain.
+    local byPlace = {}
+    for _, v in ipairs(sorted) do
+        if v.place then
+            local P = byPlace[v.place]
+            if not P then P = { name = v.place, slots = {} }; byPlace[v.place] = P end
+            local cur = P.slots[v.group]
+            if not cur or v.gain > cur.gain then P.slots[v.group] = v end
+        end
+    end
+    local places = {}
+    for _, P in pairs(byPlace) do
+        P.count, P.total, P.items = 0, 0, {}
+        for _, v in pairs(P.slots) do
+            P.count, P.total = P.count + 1, P.total + v.gain
+            P.items[#P.items + 1] = v
+        end
+        table.sort(P.items, function(a, b) return a.gain > b.gain end)
+        places[#places + 1] = P
+    end
+    table.sort(places, function(a, b)
+        if a.count ~= b.count then return a.count > b.count end
+        return a.total > b.total
+    end)
+
+    -- Biggest single upgrade you can use now (else the biggest coming soon)
+    local biggest
+    for _, v in ipairs(sorted) do
+        if not v.later and (not biggest or v.gain > biggest.gain) then biggest = v end
+    end
+    biggest = biggest or sorted[1]
+
+    return picks, #sorted, bySlot, { biggest = biggest, places = places }
 end
 
 local function Progress(text)
@@ -301,10 +336,10 @@ local function LoadAndEvaluate(candidates)
     local function finish()
         if finished then return end
         finished, scanning = true, false
-        local picks, total, bySlot = Evaluate(candidates)
+        local picks, total, bySlot, extra = Evaluate(candidates)
         local callbacks = queue
         queue = {}
-        for _, cb in ipairs(callbacks) do cb(picks, total, bySlot) end
+        for _, cb in ipairs(callbacks) do cb(picks, total, bySlot, extra) end
     end
     if pending == 0 then return finish() end
     for _, c in ipairs(candidates) do

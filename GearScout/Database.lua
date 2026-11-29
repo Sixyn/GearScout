@@ -31,6 +31,18 @@ local function Overlaps(a, b)
 end
 ns.Overlaps = Overlaps
 
+-- Area ID -> zone or dungeon name, for grouping upgrades by place.
+local zoneNames = {}
+local function ZoneName(areaID, dungeons)
+    if not areaID or areaID <= 0 then return nil end
+    if dungeons and dungeons[areaID] then return dungeons[areaID] end
+    if zoneNames[areaID] == nil then
+        local ok, name = pcall(C_Map.GetAreaInfo, areaID)
+        zoneNames[areaID] = (ok and type(name) == "string" and name ~= "") and name or false
+    end
+    return zoneNames[areaID] or nil
+end
+
 -- Index from the snapshot that ships inside GearScout (BundledData.lua),
 -- for players who don't have Questie installed.
 local function BundledIndex()
@@ -39,15 +51,18 @@ local function BundledIndex()
     local raceMask = B.races[UnitFactionGroup("player")] or 0
     local classBit = B.classes[select(2, UnitClass("player"))] or 0
     local out = {}
-    for i = 1, #B.q, 6 do
+    for i = 1, #B.q, 7 do
         local races, classes = B.q[i + 3], B.q[i + 4]
         if (races == 0 or Overlaps(races, raceMask)) and (classes == 0 or Overlaps(classes, classBit)) then
             out[#out + 1] = { id = B.q[i], kind = "quest", questID = B.q[i + 1],
-                              src = "Quest: " .. B.s[B.q[i + 5]], ready = B.q[i + 2] }
+                              src = "Quest: " .. B.s[B.q[i + 5]], ready = B.q[i + 2],
+                              place = ZoneName(B.q[i + 6]) }
         end
     end
     for i = 1, #B.d, 3 do
-        out[#out + 1] = { id = B.d[i], kind = "dungeon", src = B.s[B.d[i + 2]], ready = B.d[i + 1] }
+        local src = B.s[B.d[i + 2]]
+        out[#out + 1] = { id = B.d[i], kind = "dungeon", src = src, ready = B.d[i + 1],
+                          place = src:match("^(.-) %(") }
     end
     return out
 end
@@ -109,6 +124,7 @@ function ns.BuildIndex(onProgress, onDone)
                             id = id, kind = "quest", questID = qid,
                             src = "Quest: " .. (Quest.Get(qid, "name") or qid),
                             ready = math.max(ql, qr),
+                            place = ZoneName(Quest.Get(qid, "zoneOrSort"), dungeons),
                         }
                     end
                 end
@@ -123,6 +139,7 @@ function ns.BuildIndex(onProgress, onDone)
                                 id = id, kind = "dungeon",
                                 src = dn .. " (" .. (Npc.Get(npc, "name") or "?") .. ")",
                                 ready = lvl - 3, -- bosses run ~3 levels above the group
+                                place = dn,
                             }
                             break
                         end

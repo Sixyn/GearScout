@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+- **Biggest upgrade:** the top of `/gs ui` shows the single item that would improve you the most right now
+- **Best places to go:** ranks dungeons and questing zones by how many of your slots they'd upgrade, with the total gain; hover a place to see every upgrade there
+- The small `/gs` window also names the best place to go
+
 ## 0.5.3
 - Hovering an upgrade now shows its full source and the level you'll be ready for it at the bottom of the tooltip, so long dungeon and boss names are never cut off
 - The Stockade no longer shows for Horde, and Ragefire Chasm no longer shows for Alliance, since they're inside the other faction's capital
