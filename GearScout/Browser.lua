@@ -141,7 +141,9 @@ big.line3 = BigLine("GameFontDisableSmall", -25)
 big:SetScript("OnEnter", function(self)
     if not self.link then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetHyperlink(self.link)
+    ns.forceTooltip = true
+        GameTooltip:SetHyperlink(self.link)
+        ns.forceTooltip = nil
     GameTooltip:Show()
     ns.AddSourceToTooltip(GameTooltip, self.src, self.later)
 end)
@@ -149,7 +151,8 @@ big:SetScript("OnLeave", GameTooltip_Hide)
 big:SetScript("OnClick", function(self)
     if not self.link then return end
     if IsModifiedClick("CHATLINK") then ChatEdit_InsertLink(self.link)
-    elseif IsModifiedClick("DRESSUP") then DressUpItemLink(self.link) end
+    elseif IsModifiedClick("DRESSUP") then DressUpItemLink(self.link)
+        else ns.ExplainItem(self.link) end
 end)
 
 -- Best places: up to three lines; hover one to see every upgrade there
@@ -245,7 +248,9 @@ local function MakeCell(parent, x, kind)
     c:SetScript("OnEnter", function(self)
         if not self.link then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        ns.forceTooltip = true
         GameTooltip:SetHyperlink(self.link)
+        ns.forceTooltip = nil
         GameTooltip:Show()
         ns.AddSourceToTooltip(GameTooltip, self.src, self.later)
     end)
@@ -253,7 +258,8 @@ local function MakeCell(parent, x, kind)
     c:SetScript("OnClick", function(self)
         if not self.link then return end
         if IsModifiedClick("CHATLINK") then ChatEdit_InsertLink(self.link)
-        elseif IsModifiedClick("DRESSUP") then DressUpItemLink(self.link) end
+        elseif IsModifiedClick("DRESSUP") then DressUpItemLink(self.link)
+        else ns.ExplainItem(self.link) end
     end)
 
     function c:Set(link, icon, l2, l3, src, later)
@@ -359,7 +365,7 @@ local function OnScan(_, total, bySlot, extra)
     local withUp = 0
     for _ in pairs(lastBySlot) do withUp = withUp + 1 end
     Render()
-    status:SetText(("Level %d · %d slot%s with upgrades · hover for details, Shift-click to link, Ctrl-click to preview")
+    status:SetText(("Level %d · %d slot%s with upgrades · hover to compare · click for details · Shift-click to link")
         :format(UnitLevel("player"), withUp, withUp == 1 and "" or "s"))
 end
 

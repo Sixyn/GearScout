@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0
+- **Comparison on every item tooltip:** hover any item (bags, loot, quest rewards, chat links, GearScout's windows) to see how it compares with what you're wearing for your spec, with the biggest stat differences listed. Turn it off with `/gs tooltip`
+- **Click an item** in GearScout's windows to print the full `/gs item` breakdown in chat
+
 ## 0.7.0
 - **Stat weights per spec:** 27 profiles (every spec, plus Feral bear tank) built from Icy Veins' WoW Forever stat priorities, adjusted for leveling
 - Tanks: Stamina now clearly beats Armor and avoidance (Armor was overvalued, so mostly-armor items no longer look like big upgrades)

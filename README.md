@@ -23,12 +23,13 @@ Every command also works as `/gearup` (handy if another addon, such as GearScore
 | `/gs` | Small window with your two best upgrades |
 | `/gs ui` | Your **biggest upgrade**, the **best places to go** (dungeons and quest zones ranked by how many slots they'd upgrade), then every gear slot: what you're wearing, upgrades 1 and 2, and where to get them |
 | `/gs role` | Show your role, or set one: `tank`, `melee`, `ranged`, `caster`, `healer`, `auto` |
+| `/gs tooltip` | Turn the comparison on item tooltips on or off |
 | `/gs item` + Shift-click an item | How that item scores for you, stat by stat, compared with what you're wearing |
 | `/gs ahead N` | How many levels ahead to look (default 3) |
 | `/gs spec` | Show the talent points GearScout read, for troubleshooting |
 | `/gs verify` | Show where the data came from and how many items were checked |
 
-In the `/gs ui` window: hover for the tooltip, **Shift-click** to link in chat, **Ctrl-click** to preview on your character, and click the **Role** button to switch roles.
+Hover any item in the game to see how it compares with what you're wearing. In the `/gs ui` window, click an item for the full breakdown, **Shift-click** to link in chat, **Ctrl-click** to preview on your character, and click the **Role** button to switch roles.
 
 ## How it works
 

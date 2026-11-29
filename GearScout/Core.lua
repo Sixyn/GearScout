@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
-local DEFAULTS = { lookahead = 3, seen = {}, roles = {} }
+local DEFAULTS = { lookahead = 3, seen = {}, roles = {}, tooltip = true }
 
 ns.SLOT_NAME = {
     [1] = "Head", [2] = "Neck", [3] = "Shoulder", [5] = "Chest", [6] = "Waist",
@@ -171,10 +171,11 @@ end
 ---------------------------------------------------------------------------
 -- Can this character actually use it?
 ---------------------------------------------------------------------------
-local function CanUse(minLevel, loc, classID, subclassID)
+-- anyLevel: ignore the look-ahead window (tooltips judge items you'll use later too)
+local function CanUse(minLevel, loc, classID, subclassID, anyLevel)
     local cr = ns.classRules
     local lvl = UnitLevel("player")
-    if (minLevel or 0) > lvl + GearScoutDB.lookahead then return false end
+    if not anyLevel and (minLevel or 0) > lvl + GearScoutDB.lookahead then return false end
     if not SlotsFor(loc, cr, ns.roleRules) then return false end
     if classID == Enum.ItemClass.Armor then
         if loc == "INVTYPE_RELIC" then return cr.relic ~= nil and subclassID == cr.relic end
@@ -485,6 +486,124 @@ end)
 SLASH_GEARSCOUT1 = "/gs"
 SLASH_GEARSCOUT2 = "/gearup"
 SLASH_GEARSCOUT3 = "/gearscout"
+---------------------------------------------------------------------------
+-- Comparing one item with what you're wearing (tooltips, /gs item)
+---------------------------------------------------------------------------
+local function PartKey(part) return part[1] == "school" and ("school:" .. part[4]) or part[1] end
+local function PartName(part)
+    return part[1] == "school" and (part[4] .. " spell damage") or (ns.STAT_LABEL[part[1]] or part[1])
+end
+
+-- Returns nil for things that aren't gear. Otherwise a table:
+--   usable (false: wrong class/role), later (needs a higher level), equipped (you're wearing it),
+--   score, cur, gain, against (links it's compared with), diffs (biggest stat differences first)
+function ns.Compare(link)
+    if not link then return nil end
+    local _, itemLink, _, _, minLevel, _, _, _, loc, _, _, classID, subclassID = C_Item.GetItemInfo(link)
+    if not loc or not IsGear(loc) then return nil end
+    if not ns.profile then Setup() end
+    itemLink = itemLink or link
+    local id = C_Item.GetItemInfoInstant(itemLink)
+    local r = { against = {} }
+    local slots = SlotsFor(loc, ns.classRules, ns.roleRules)
+    if not slots or not CanUse(minLevel, loc, classID, subclassID, true) then
+        r.usable = false
+        return r
+    end
+    r.usable = true
+    r.later = (minLevel or 0) > UnitLevel("player") and minLevel or nil
+    for sl = 1, 18 do
+        if GetInventoryItemID("player", sl) == id then r.equipped = true end
+    end
+    r.score = ns.Score(itemLink)
+    -- What it replaces: both hands for a two-hander, else the weaker ring/trinket/hand
+    if loc == "INVTYPE_2HWEAPON" then
+        r.against = { GetInventoryItemLink("player", 16), GetInventoryItemLink("player", 17) }
+    else
+        local best, bestScore
+        for _, sl in ipairs(slots) do
+            local l = GetInventoryItemLink("player", sl)
+            local sc = ns.Score(l)
+            if bestScore == nil or sc < bestScore then best, bestScore = l, sc end
+        end
+        r.against = { best }
+    end
+    r.cur = 0
+    for _, l in pairs(r.against) do r.cur = r.cur + ns.Score(l) end
+    r.gain = r.score - r.cur
+    -- Stat-by-stat differences
+    local diff = {}
+    local function Add(l, sign)
+        if not l then return end
+        local _, parts = ns.Breakdown(l)
+        for _, part in ipairs(parts) do
+            local k = PartKey(part)
+            local d = diff[k] or { name = PartName(part), amount = 0, pts = 0 }
+            d.amount = d.amount + sign * part[2]
+            d.pts = d.pts + sign * part[3]
+            diff[k] = d
+        end
+    end
+    Add(itemLink, 1)
+    for _, l in pairs(r.against) do Add(l, -1) end
+    r.diffs = {}
+    for _, d in pairs(diff) do
+        if math.abs(d.amount) > 0.001 then r.diffs[#r.diffs + 1] = d end
+    end
+    table.sort(r.diffs, function(a, b) return math.abs(a.pts) > math.abs(b.pts) end)
+    return r
+end
+
+local function Fmt(n)
+    if math.abs(n - math.floor(n + 0.5)) < 0.05 then return ("%+d"):format(math.floor(n + 0.5)) end
+    return ("%+.1f"):format(n)
+end
+
+-- Adds the GearScout comparison to an item tooltip.
+function ns.AddScoreToTooltip(tip, link)
+    local r = ns.Compare(link)
+    if not r then return end
+    local label = ns.profile and ns.profile.label or "?"
+    tip:AddLine(" ")
+    if r.usable == false then
+        tip:AddLine("GearScout: not for your class or role (" .. label .. ")", 0.5, 0.5, 0.5, true)
+        tip:Show()
+        return
+    end
+    if r.equipped then
+        tip:AddLine(("GearScout: you're wearing this (score %.1f as %s)"):format(r.score, label), 0.2, 1, 0.6, true)
+        tip:Show()
+        return
+    end
+    local vs = r.against[1] and (" vs " .. r.against[1] .. (r.against[2] and " + off hand" or "")) or " vs empty slot"
+    local color = r.gain > 0.05 and "|cff00ff00" or (r.gain < -0.05 and "|cffff5555" or "|cffcccccc")
+    tip:AddLine(("GearScout (%s): %s%+.1f|r%s"):format(label, color, r.gain, vs), 0.2, 1, 0.6, true)
+    for i = 1, math.min(#r.diffs, 5) do
+        local d = r.diffs[i]
+        local c = d.pts > 0.05 and { 0, 1, 0 } or (d.pts < -0.05 and { 1, 0.33, 0.33 } or { 0.7, 0.7, 0.7 })
+        tip:AddDoubleLine("   " .. d.name .. " " .. Fmt(d.amount), ("%+.1f"):format(d.pts), 0.85, 0.85, 0.85, c[1], c[2], c[3])
+    end
+    if r.later then tip:AddLine("   Usable at level " .. r.later, 1, 0.82, 0) end
+    tip:Show()
+end
+
+-- Every item tooltip in the game (bags, loot, quest rewards, chat links). /gs tooltip turns it off.
+local function OnItemTooltip(tip)
+    if not (GearScoutDB and (GearScoutDB.tooltip ~= false or ns.forceTooltip)) then return end
+    if tip ~= GameTooltip and tip ~= ItemRefTooltip then return end
+    if InCombatLockdown() then return end
+    local ok, _, link = pcall(tip.GetItem, tip)
+    if not ok or not link or (issecretvalue and issecretvalue(link)) then return end
+    pcall(ns.AddScoreToTooltip, tip, link)
+end
+if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum.TooltipDataType then
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, OnItemTooltip)
+else
+    for _, t in ipairs({ GameTooltip, ItemRefTooltip }) do
+        if t and t.HookScript then pcall(t.HookScript, t, "OnTooltipSetItem", OnItemTooltip) end
+    end
+end
+
 -- /gs item <shift-click an item>: how GearScout scores it, stat by stat
 local function ExplainItem(link)
     Setup()
@@ -529,6 +648,7 @@ local function ExplainItem(link)
         Print(("Change: %s%+.1f|r"):format(gain >= 0 and "|cff00ff00" or "|cffff5555", gain))
     end)
 end
+ns.ExplainItem = ExplainItem
 
 SlashCmdList.GEARSCOUT = function(msg)
     local itemArg = (msg or ""):match("^%s*[Ii][Tt][Ee][Mm]%s+(.+)$")
@@ -563,6 +683,9 @@ SlashCmdList.GEARSCOUT = function(msg)
         end
         Print("Now scoring as: " .. ns.RoleLabel())
         RefreshAll()
+    elseif cmd == "tooltip" then
+        GearScoutDB.tooltip = GearScoutDB.tooltip == false
+        Print("Item tooltips " .. (GearScoutDB.tooltip and "now show" or "no longer show") .. " the GearScout comparison. (GearScout's own windows always do.)")
     elseif cmd == "spec" then
         local pts = ns.TalentPoints()
         Print("Talent points per tree: " .. (pts and table.concat(pts, " / ") or "couldn't read them"))
@@ -577,6 +700,6 @@ SlashCmdList.GEARSCOUT = function(msg)
             Print("Scoring as: " .. ns.RoleLabel())
         end)
     else
-        Print("/gs — top 2 upgrades | /gs ui — browse every slot | /gs role — show or set your role | /gs ahead N — look N levels ahead | /gs item [item] — how an item scores | /gs spec — talent check | /gs verify — data check  (/gearup works too)")
+        Print("/gs — top 2 upgrades | /gs ui — browse every slot | /gs role — show or set your role | /gs ahead N — look N levels ahead | /gs item [item] — how an item scores | /gs tooltip — comparison on item tooltips on/off | /gs spec — talent check | /gs verify — data check  (/gearup works too)")
     end
 end

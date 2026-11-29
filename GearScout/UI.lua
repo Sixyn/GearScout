@@ -56,13 +56,18 @@ for i = 1, 2 do
     r:SetScript("OnEnter", function(self)
         if not self.link then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        ns.forceTooltip = true
         GameTooltip:SetHyperlink(self.link)
+        ns.forceTooltip = nil
         GameTooltip:Show()
         ns.AddSourceToTooltip(GameTooltip, self.src, self.later)
     end)
     r:SetScript("OnLeave", GameTooltip_Hide)
     r:SetScript("OnClick", function(self)
-        if self.link and IsModifiedClick("CHATLINK") then ChatEdit_InsertLink(self.link) end
+        if not self.link then return end
+        if IsModifiedClick("CHATLINK") then ChatEdit_InsertLink(self.link)
+        elseif IsModifiedClick("DRESSUP") then DressUpItemLink(self.link)
+        else ns.ExplainItem(self.link) end
     end)
     rows[i] = r
 end
