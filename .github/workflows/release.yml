@@ -1,5 +1,6 @@
-# Publishes GearScout-<version>.zip on the Releases page whenever the version in
-# GearScout/GearScout.toc changes on main. Versions that already have a release are skipped.
+# Publishes GearScout-<version>.zip whenever the version in GearScout/GearScout.toc changes
+# on main: to this repo's Releases page, and to CurseForge when the CF_API_KEY secret is set.
+# Versions that already have a release are skipped. Release notes come from CHANGELOG.md.
 # It can also be run by hand from the Actions tab ("Run workflow").
 name: Release
 
@@ -11,6 +12,10 @@ on:
 
 permissions:
   contents: write
+
+env:
+  CF_PROJECT_ID: "1838863"
+  CF_GAME_VERSION: "1.60.1"   # WoW Forever patch the files are tagged for on CurseForge
 
 jobs:
   release:
@@ -35,9 +40,15 @@ jobs:
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build the zip
+      - name: Build the zip and notes
         if: steps.check.outputs.skip != 'true'
-        run: zip -r "GearScout-${{ steps.v.outputs.version }}.zip" GearScout
+        run: |
+          V="${{ steps.v.outputs.version }}"
+          zip -r "GearScout-$V.zip" GearScout
+          # This version's section of CHANGELOG.md
+          awk -v v="## $V" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "GearScout $V" > notes.md
+          cat notes.md
 
       - name: Publish the release
         if: steps.check.outputs.skip != 'true'
@@ -45,7 +56,36 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           V="${{ steps.v.outputs.version }}"
+          {
+            cat notes.md
+            echo
+            echo "---"
+            echo "Download **GearScout-$V.zip** below and unzip it into \`World of Warcraft\\_forever_\\Interface\\AddOns\`, so you end up with \`AddOns\\GearScout\\GearScout.toc\`. Then restart WoW. See the README for commands."
+          } > release-notes.md
           gh release create "v$V" "GearScout-$V.zip" \
             --target "$GITHUB_SHA" \
             --title "GearScout $V" \
-            --notes "Download **GearScout-$V.zip** below and unzip it into \`World of Warcraft\\_forever_\\Interface\\AddOns\`, so you end up with \`AddOns\\GearScout\\GearScout.toc\`. Then restart WoW. See the README for commands."
+            --notes-file release-notes.md
+
+      - name: Upload to CurseForge
+        if: steps.check.outputs.skip != 'true'
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+        run: |
+          if [ -z "$CF_API_KEY" ]; then
+            echo "No CF_API_KEY secret set; skipping CurseForge."; exit 0
+          fi
+          V="${{ steps.v.outputs.version }}"
+          IDS=$(curl -sf -H "X-Api-Token: $CF_API_KEY" https://wow.curseforge.com/api/game/versions \
+                | jq -c --arg n "$CF_GAME_VERSION" '[.[] | select(.name == $n) | .id]')
+          echo "CurseForge game version ids for $CF_GAME_VERSION: $IDS"
+          if [ "$IDS" = "[]" ] || [ -z "$IDS" ]; then
+            echo "Couldn't find game version $CF_GAME_VERSION on CurseForge"; exit 1
+          fi
+          META=$(jq -n --rawfile log notes.md --arg name "GearScout $V" --argjson ids "$IDS" \
+                 '{changelog: $log, changelogType: "markdown", displayName: $name, gameVersions: $ids, releaseType: "release"}')
+          curl -sf -H "X-Api-Token: $CF_API_KEY" \
+               --form-string "metadata=$META" -F "file=@GearScout-$V.zip" \
+               "https://wow.curseforge.com/api/projects/$CF_PROJECT_ID/upload-file"
+          echo
+          echo "Uploaded GearScout $V to CurseForge project $CF_PROJECT_ID"

@@ -5,6 +5,7 @@
 ## Author: Sixyn
 ## Version: 0.5.2
 ## OptionalDeps: QuestieDB
+## X-Curse-Project-ID: 1838863
 ## SavedVariables: GearScoutDB
 
 Data.lua
