@@ -56,30 +56,40 @@ local function BundledIndex()
         if (races == 0 or Overlaps(races, raceMask)) and (classes == 0 or Overlaps(classes, classBit)) then
             out[#out + 1] = { id = B.q[i], kind = "quest", questID = B.q[i + 1],
                               src = "Quest: " .. B.s[B.q[i + 5]], ready = B.q[i + 2],
-                              place = ZoneName(B.q[i + 6]) }
+                              place = ZoneName(B.q[i + 6]), areaID = B.q[i + 6] > 0 and B.q[i + 6] or nil }
         end
     end
-    for i = 1, #B.d, 3 do
+    for i = 1, #B.d, 4 do
         local src = B.s[B.d[i + 2]]
+        local name, area = src:match("^(.-) %("), B.d[i + 3]
+        if area then ns.dungeonAreas[area] = name end
         out[#out + 1] = { id = B.d[i], kind = "dungeon", src = src, ready = B.d[i + 1],
-                          place = src:match("^(.-) %(") }
+                          place = name, areaID = area }
+    end
+    -- Quests inside a dungeon are grouped under the dungeon's own name
+    for _, e in ipairs(out) do
+        if e.kind == "quest" and e.areaID and ns.dungeonAreas[e.areaID] then e.place = ns.dungeonAreas[e.areaID] end
     end
     return out
 end
 
+-- area ID (any of a dungeon's IDs) -> dungeon name, and -> the dungeon's main area ID
 local function DungeonMap(L)
-    local map = {}
+    local map, canon = {}, {}
     local ok, zone = pcall(L.Support.Get, "ZoneDB")
     local list = ok and zone and zone.private and zone.private.dungeons
-    if not list then return map end
+    if not list then return map, canon end
     for areaId, e in pairs(list) do
         if not EXCLUDE[e[1]] then
-            map[areaId] = e[1]
-            for _, alt in ipairs(e[2] or {}) do map[alt] = e[1] end
+            map[areaId], canon[areaId] = e[1], areaId
+            for _, alt in ipairs(e[2] or {}) do map[alt], canon[alt] = e[1], areaId end
         end
     end
-    return map
+    return map, canon
 end
+
+-- Main area ID -> name for every dungeon in the index (for the API and quest sources)
+ns.dungeonAreas = {}
 
 ns.index = nil
 local building = false
@@ -101,7 +111,7 @@ function ns.BuildIndex(onProgress, onDone)
     ns.indexSource = "your Questie install"
     building = true
 
-    local dungeons = DungeonMap(L)
+    local dungeons, canon = DungeonMap(L)
     local raceMask = (L.Enum.factionRaceMasks or {})[UnitFactionGroup("player")] or 0
     local classBit = (L.Enum.classKeys or {})[select(2, UnitClass("player"))] or 1
     local ids = L.Item.GetAllIds()
@@ -120,11 +130,13 @@ function ns.BuildIndex(onProgress, onDone)
                        and (classes == 0 or Overlaps(classes, classBit)) then
                         local ql = Quest.Get(qid, "questLevel") or 0
                         local qr = Quest.Get(qid, "requiredLevel") or 0
+                        local zone = Quest.Get(qid, "zoneOrSort") or 0
                         out[#out + 1] = {
                             id = id, kind = "quest", questID = qid,
                             src = "Quest: " .. (Quest.Get(qid, "name") or qid),
                             ready = math.max(ql, qr),
-                            place = ZoneName(Quest.Get(qid, "zoneOrSort"), dungeons),
+                            place = ZoneName(zone, dungeons),
+                            areaID = zone > 0 and (canon[zone] or zone) or nil,
                         }
                     end
                 end
@@ -132,14 +144,16 @@ function ns.BuildIndex(onProgress, onDone)
                 local drops = Item.Get(id, "npcDrops")
                 if drops and #drops <= MAX_DROPPERS then
                     for _, npc in ipairs(drops) do
-                        local dn = dungeons[Npc.Get(npc, "zoneID") or 0]
+                        local npcZone = Npc.Get(npc, "zoneID") or 0
+                        local dn = dungeons[npcZone]
                         if dn then
+                            ns.dungeonAreas[canon[npcZone]] = dn
                             local lvl = Npc.Get(npc, "maxLevel") or Npc.Get(npc, "minLevel") or 0
                             out[#out + 1] = {
                                 id = id, kind = "dungeon",
                                 src = dn .. " (" .. (Npc.Get(npc, "name") or "?") .. ")",
                                 ready = lvl - 3, -- bosses run ~3 levels above the group
-                                place = dn,
+                                place = dn, areaID = canon[npcZone],
                             }
                             break
                         end

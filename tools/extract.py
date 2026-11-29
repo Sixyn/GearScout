@@ -9,12 +9,13 @@ local EXCLUDE = {
   ["Onyxia's Lair"]=1, ["Zul'Gurub"]=1, ["Ruins of Ahn'Qiraj"]=1, ["Temple of Ahn'Qiraj"]=1,
   ["Naxxramas"]=1, ["Darkmoon Faire Island"]=1,
 }
-local dungeons = {}
+local dungeons, canon = {}, {}
 local z = L.Support.Get("ZoneDB")
 for areaId, e in pairs(z.private.dungeons) do
   if not EXCLUDE[e[1]] then
     dungeons[areaId] = e[1]
-    for _, a in ipairs(e[2] or {}) do dungeons[a] = e[1] end
+    canon[areaId] = areaId
+    for _, a in ipairs(e[2] or {}) do dungeons[a] = e[1]; canon[a] = areaId end
   end
 end
 OUT = { q = {}, d = {}, s = {}, sidx = {} }
@@ -35,17 +36,20 @@ for _, id in ipairs(Item.GetAllIds()) do
       q[#q+1] = Quest.Get(qid, "requiredRaces") or 0
       q[#q+1] = Quest.Get(qid, "requiredClasses") or 0
       q[#q+1] = S(Quest.Get(qid, "name") or tostring(qid))
-      q[#q+1] = math.max(Quest.Get(qid, "zoneOrSort") or 0, 0)
+      local zone = math.max(Quest.Get(qid, "zoneOrSort") or 0, 0)
+      q[#q+1] = canon[zone] or zone -- a dungeon's alternate area IDs become its main one
       nq = nq + 1
     end
     local drops = Item.Get(id, "npcDrops")
     if drops and #drops <= 6 then
       for _, npc in ipairs(drops) do
-        local dn = dungeons[Npc.Get(npc, "zoneID") or 0]
+        local npcZone = Npc.Get(npc, "zoneID") or 0
+        local dn = dungeons[npcZone]
         if dn then
           local lvl = Npc.Get(npc, "maxLevel") or Npc.Get(npc, "minLevel") or 0
           local d = OUT.d
           d[#d+1] = id; d[#d+1] = lvl - 3; d[#d+1] = S(dn .. " (" .. (Npc.Get(npc, "name") or "?") .. ")")
+          d[#d+1] = canon[npcZone]
           nd = nd + 1
           break
         end
@@ -76,7 +80,7 @@ ns.BUNDLED = {{
   classes = {{ {classes} }},
   -- quest rewards, 7 per entry: itemID, questID, readyLevel, requiredRaces, requiredClasses, questName (string index), zone area ID (0 = none)
   q = {nums(O.q)},
-  -- dungeon drops, 3 per entry: itemID, readyLevel, source (string index)
+  -- dungeon drops, 4 per entry: itemID, readyLevel, source (string index), dungeon area ID
   d = {nums(O.d)},
   s = {{
 {(','+chr(10)).join(lstr(O.s[i]) for i in range(1, len(O.s) + 1))},

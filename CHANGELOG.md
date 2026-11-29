@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0
+- **`GearScoutAPI` for other addons** (read-only): item scores, the latest upgrades with their sources, a per-dungeon summary, and the current role, plus a callback when a scan finishes or the role changes. See "For addon authors" in the README
+- Upgrades now record where they come from in detail (quest ID, dungeon, Questie area ID), and quests inside a dungeon count toward that dungeon
+- Switching between specs that share a role (for example Arms and Fury) now refreshes the stat weights
+- No change for anyone not using another addon that reads the API
+
 ## 0.9.0
 - **Minimap button:** hover it to see your biggest upgrade and the best place to go; left-click for `/gs ui`, right-click for `/gs`, drag to move it around the minimap. `/gs minimap` hides or shows it
 - GearScout is also in the minimap's addon menu (addon compartment)

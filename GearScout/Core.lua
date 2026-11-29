@@ -218,7 +218,8 @@ local function FromDatabase(list, index)
         if e.ready <= lvl + ahead and e.ready >= lvl - 12
            and not (dungeon and offLimits[dungeon])
            and not (e.questID and done and done(e.questID)) then
-            list[#list + 1] = { id = e.id, src = e.src, ready = e.ready, place = e.place }
+            list[#list + 1] = { id = e.id, src = e.src, ready = e.ready, place = e.place,
+                                kind = e.kind, questID = e.questID, areaID = e.areaID }
         end
     end
 end
@@ -226,7 +227,12 @@ end
 local function FromLearned(list)
     for id, info in pairs(GearScoutDB.seen) do
         AddCandidate(list, id, info.src)
-        if not info.src:find("^Quest") then list[#list].place = info.src end -- loot: the dungeon
+        local c = list[#list]
+        if info.src:find("^Quest") then
+            c.kind = "quest"
+        else
+            c.kind, c.place = "drop", info.src -- loot you saw drop: the dungeon's name
+        end
     end
 end
 
@@ -235,7 +241,10 @@ local function FromBags(list)
     for bag = 0, 4 do
         for slot = 1, C_Container.GetContainerNumSlots(bag) do
             local link = C_Container.GetContainerItemLink(bag, slot)
-            if link then AddCandidate(list, C_Item.GetItemInfoInstant(link), "Already in your bags!", link) end
+            if link then
+                AddCandidate(list, C_Item.GetItemInfoInstant(link), "Already in your bags!", link)
+                list[#list].kind = "bag"
+            end
         end
     end
 end
@@ -251,11 +260,17 @@ local function FromQuestLog(list)
                 local src = "Quest you have: " .. (info.title or "?")
                 for j = 1, (GetNumQuestLogChoices(info.questID) or 0) do
                     local link = GetQuestLogItemLink("choice", j, info.questID)
-                    if link then AddCandidate(list, C_Item.GetItemInfoInstant(link), src, link) end
+                    if link then
+                        AddCandidate(list, C_Item.GetItemInfoInstant(link), src, link)
+                        list[#list].kind, list[#list].questID = "quest", info.questID
+                    end
                 end
                 for j = 1, (GetNumQuestLogRewards(info.questID) or 0) do
                     local link = GetQuestLogItemLink("reward", j, info.questID)
-                    if link then AddCandidate(list, C_Item.GetItemInfoInstant(link), src, link) end
+                    if link then
+                        AddCandidate(list, C_Item.GetItemInfoInstant(link), src, link)
+                        list[#list].kind, list[#list].questID = "quest", info.questID
+                    end
                 end
             end
         end
@@ -303,6 +318,7 @@ local function Evaluate(candidates)
                         pct = cur > 0 and (gain / cur * 100) or nil,
                         slot = slot, group = slots[1], readyAt = readyAt,
                         later = readyAt > lvl and readyAt or nil, place = c.place,
+                        itemID = c.id, kind = c.kind, questID = c.questID, areaID = c.areaID,
                     }
                 end
             end
@@ -362,7 +378,34 @@ local function Evaluate(candidates)
     end
     biggest = biggest or sorted[1]
 
-    return picks, #sorted, bySlot, { biggest = biggest, places = places }
+    -- Per-dungeon summary for the API: slots upgraded and the best % gain
+    local byDungeon = {}
+    for _, v in ipairs(sorted) do
+        local name = (v.kind == "dungeon" or v.kind == "drop") and v.place
+            or (v.kind == "quest" and v.areaID and ns.dungeonAreas and ns.dungeonAreas[v.areaID])
+        if name then
+            local D = byDungeon[name]
+            if not D then
+                D = { dungeonName = name, groups = {}, bestPct = 0 }
+                byDungeon[name] = D
+            end
+            if v.areaID and (v.kind ~= "quest" or ns.dungeonAreas[v.areaID]) then D.areaID = D.areaID or v.areaID end
+            D.groups[v.group] = true
+            D.bestPct = math.max(D.bestPct, v.pct or 100)
+        end
+    end
+    local dungeons = {}
+    for _, D in pairs(byDungeon) do
+        local n = 0
+        for _ in pairs(D.groups) do n = n + 1 end
+        dungeons[#dungeons + 1] = { dungeonName = D.dungeonName, areaID = D.areaID, slots = n, bestPct = D.bestPct }
+    end
+    table.sort(dungeons, function(a, b)
+        if a.slots ~= b.slots then return a.slots > b.slots end
+        return a.bestPct > b.bestPct
+    end)
+
+    return picks, #sorted, bySlot, { biggest = biggest, places = places, upgrades = sorted, dungeons = dungeons }
 end
 
 local function Progress(text)
@@ -379,10 +422,11 @@ local function LoadAndEvaluate(candidates)
         if finished then return end
         finished, scanning = true, false
         local picks, total, bySlot, extra = Evaluate(candidates)
-        ns.lastExtra, ns.lastStale = extra, false -- for the minimap tooltip
+        ns.lastExtra, ns.lastStale = extra, false -- for the minimap tooltip and the API
         local callbacks = queue
         queue = {}
         for _, cb in ipairs(callbacks) do cb(picks, total, bySlot, extra) end
+        if ns.OnScanFinished then pcall(ns.OnScanFinished) end
     end
     if pending == 0 then return finish() end
     for _, c in ipairs(candidates) do
@@ -425,6 +469,7 @@ end
 
 local function RefreshAll()
     ns.lastStale = true -- gear, level or role changed: the minimap tooltip rescans next time
+    if ns.CheckRoleChange then pcall(ns.CheckRoleChange) end
     if ns.Refresh then ns.Refresh() end
     if ns.RefreshBrowser then ns.RefreshBrowser() end
 end
@@ -477,7 +522,8 @@ ev:SetScript("OnEvent", function(_, event, arg1)
     elseif event == "PLAYER_EQUIPMENT_CHANGED" then
         RefreshAll()
     elseif event == "PLAYER_TALENT_UPDATE" or event == "TRAIT_CONFIG_UPDATED" or event == "CHARACTER_POINTS_CHANGED" then
-        if ns.lastRole and ns.GetRole() ~= ns.lastRole then RefreshAll() end
+        if (ns.lastRole and ns.GetRole() ~= ns.lastRole)
+           or (ns.profileKey and ns.GetProfileKey() ~= ns.profileKey) then RefreshAll() end
     elseif event == "BAG_UPDATE_DELAYED" or event == "QUEST_ACCEPTED" or event == "QUEST_TURNED_IN" then
         ns.lastStale = true -- new items or quests: rescan next time the minimap tooltip shows
     elseif event == "PLAYER_REGEN_ENABLED" and ns.pendingScan then
@@ -524,12 +570,13 @@ function ns.Compare(link)
     -- What it replaces: both hands for a two-hander, else the weaker ring/trinket/hand
     if loc == "INVTYPE_2HWEAPON" then
         r.against = { GetInventoryItemLink("player", 16), GetInventoryItemLink("player", 17) }
+        r.slot = 16
     else
         local best, bestScore
         for _, sl in ipairs(slots) do
             local l = GetInventoryItemLink("player", sl)
             local sc = ns.Score(l)
-            if bestScore == nil or sc < bestScore then best, bestScore = l, sc end
+            if bestScore == nil or sc < bestScore then best, bestScore, r.slot = l, sc, sl end
         end
         r.against = { best }
     end

@@ -42,6 +42,22 @@ Hover any item in the game to see how it compares with what you're wearing. In t
 
 It's a read-only UI addon: it never clicks, equips or buys anything for you, never sends messages, and doesn't run in combat.
 
+## For addon authors: GearScoutAPI
+
+GearScout exposes a read-only global, `GearScoutAPI`, so other addons can use its results. Every function returns copies of cached results, never starts a scan, and returns `nil` instead of raising an error. Add `GearScout` to your `## OptionalDeps`.
+
+| Call | Returns |
+|---|---|
+| `GearScoutAPI.version` | `1` |
+| `GearScoutAPI.IsReady()` | `true` once the item index and the first scan are done |
+| `GearScoutAPI.ScoreItem(linkOrID)` | `{ score, slot, equippedScore, delta, pct }` for this character and role, against what it would replace (the weaker ring/trinket; both hands for a two-hander), or `nil` if it isn't usable or can't be scored |
+| `GearScoutAPI.GetUpgrades()` | Array of `{ itemID, link, slot, delta, pct, later, sourceText, source = { kind, questID, dungeonName, areaID } }` from the latest scan, best first. `kind` is `"quest"`, `"dungeon"`, `"bag"` or `"drop"`; `later` is the level needed when it isn't usable yet |
+| `GearScoutAPI.GetDungeonUpgrades()` | Array of `{ dungeonName, areaID, slots, bestPct }`, most slots first |
+| `GearScoutAPI.GetRole()` | `"tank"`, `"melee"`, `"ranged"`, `"caster"` or `"healer"`, and the stat profile key (for example `"WARRIOR_PROT"`) as a second value |
+| `GearScoutAPI.RegisterCallback(fn)` | Calls `fn()` after every scan and when the role changes |
+
+Notes: `areaID` is Questie's area ID (a dungeon's main ID). `pct` is `nil` when the slot is empty; `bestPct` counts an empty slot as 100. Quests read from the player's quest log have no `areaID`. Once any callback is registered, GearScout keeps its results fresh on its own: a scan shortly after login, and again after gear, bag, quest, level or role changes (never in combat).
+
 ## Credits and license
 
 Quest and dungeon data comes from [Questie](https://github.com/Questie/Questie) / QuestieDB, © the Questie team, GPL-3.0 (see `GearScout/LICENSE-QuestieData.md`). Talent-tree detection on Forever follows the approach used by ForeverAuras.
