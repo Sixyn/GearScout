@@ -59,12 +59,12 @@ local function BundledIndex()
                               place = ZoneName(B.q[i + 6]), areaID = B.q[i + 6] > 0 and B.q[i + 6] or nil }
         end
     end
-    for i = 1, #B.d, 4 do
+    for i = 1, #B.d, 5 do
         local src = B.s[B.d[i + 2]]
         local name, area = src:match("^(.-) %("), B.d[i + 3]
         if area then ns.dungeonAreas[area] = name end
         out[#out + 1] = { id = B.d[i], kind = "dungeon", src = src, ready = B.d[i + 1],
-                          place = name, areaID = area }
+                          place = name, areaID = area, npcID = B.d[i + 4] }
     end
     -- Quests inside a dungeon are grouped under the dungeon's own name
     for _, e in ipairs(out) do
@@ -153,7 +153,7 @@ function ns.BuildIndex(onProgress, onDone)
                                 id = id, kind = "dungeon",
                                 src = dn .. " (" .. (Npc.Get(npc, "name") or "?") .. ")",
                                 ready = lvl - 3, -- bosses run ~3 levels above the group
-                                place = dn, areaID = canon[npcZone],
+                                place = dn, areaID = canon[npcZone], npcID = npc,
                             }
                             break
                         end

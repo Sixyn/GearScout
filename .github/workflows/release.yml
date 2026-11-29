@@ -1,6 +1,7 @@
 # Publishes GearScout-<version>.zip whenever the version in GearScout/GearScout.toc changes
 # on main: to this repo's Releases page, and to CurseForge when the CF_API_KEY secret is set.
-# Versions that already have a release are skipped. Release notes come from CHANGELOG.md.
+# Versions that already have a release are skipped. Release notes come from CHANGELOG.md;
+# a version whose changelog entry says "GitHub only" is not uploaded to CurseForge.
 # It can also be run by hand from the Actions tab ("Run workflow").
 name: Release
 
@@ -74,6 +75,9 @@ jobs:
         run: |
           if [ -z "$CF_API_KEY" ]; then
             echo "No CF_API_KEY secret set; skipping CurseForge."; exit 0
+          fi
+          if grep -qi "github only" notes.md; then
+            echo "This version's changelog says GitHub only; skipping CurseForge."; exit 0
           fi
           V="${{ steps.v.outputs.version }}"
           IDS=$(curl -sf -H "X-Api-Token: $CF_API_KEY" https://wow.curseforge.com/api/game/versions \

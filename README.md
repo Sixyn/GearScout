@@ -51,12 +51,12 @@ GearScout exposes a read-only global, `GearScoutAPI`, so other addons can use it
 | `GearScoutAPI.version` | `1` |
 | `GearScoutAPI.IsReady()` | `true` once the item index and the first scan are done |
 | `GearScoutAPI.ScoreItem(linkOrID)` | `{ score, slot, equippedScore, delta, pct }` for this character and role, against what it would replace (the weaker ring/trinket; both hands for a two-hander), or `nil` if it isn't usable or can't be scored |
-| `GearScoutAPI.GetUpgrades()` | Array of `{ itemID, link, slot, delta, pct, later, sourceText, source = { kind, questID, dungeonName, areaID } }` from the latest scan, best first. `kind` is `"quest"`, `"dungeon"`, `"bag"` or `"drop"`; `later` is the level needed when it isn't usable yet |
+| `GearScoutAPI.GetUpgrades()` | Array of `{ itemID, link, slot, delta, pct, later, sourceText, source = { kind, questID, dungeonName, areaID, npcID } }` from the latest scan, best first. `kind` is `"quest"`, `"dungeon"`, `"bag"` or `"drop"`; `later` is the level needed when it isn't usable yet |
 | `GearScoutAPI.GetDungeonUpgrades()` | Array of `{ dungeonName, areaID, slots, bestPct }`, most slots first |
 | `GearScoutAPI.GetRole()` | `"tank"`, `"melee"`, `"ranged"`, `"caster"` or `"healer"`, and the stat profile key (for example `"WARRIOR_PROT"`) as a second value |
 | `GearScoutAPI.RegisterCallback(fn)` | Calls `fn()` after every scan and when the role changes |
 
-Notes: `areaID` is Questie's area ID (a dungeon's main ID). `pct` is `nil` when the slot is empty; `bestPct` counts an empty slot as 100. Quests read from the player's quest log have no `areaID`. Once any callback is registered, GearScout keeps its results fresh on its own: a scan shortly after login, and again after gear, bag, quest, level or role changes (never in combat).
+Notes: `areaID` is Questie's area ID (a dungeon's main ID). `npcID` is the boss or mob that drops a dungeon item. `pct` is `nil` when the slot is empty; `bestPct` counts an empty slot as 100. Quests read from the player's quest log have no `areaID`. Once any callback is registered, GearScout keeps its results fresh on its own: a scan shortly after login, and again after gear, bag, quest, level or role changes (never in combat).
 
 ## Credits and license
 

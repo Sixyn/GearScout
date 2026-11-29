@@ -50,6 +50,7 @@ for _, id in ipairs(Item.GetAllIds()) do
           local d = OUT.d
           d[#d+1] = id; d[#d+1] = lvl - 3; d[#d+1] = S(dn .. " (" .. (Npc.Get(npc, "name") or "?") .. ")")
           d[#d+1] = canon[npcZone]
+          d[#d+1] = npc
           nd = nd + 1
           break
         end
@@ -80,7 +81,7 @@ ns.BUNDLED = {{
   classes = {{ {classes} }},
   -- quest rewards, 7 per entry: itemID, questID, readyLevel, requiredRaces, requiredClasses, questName (string index), zone area ID (0 = none)
   q = {nums(O.q)},
-  -- dungeon drops, 4 per entry: itemID, readyLevel, source (string index), dungeon area ID
+  -- dungeon drops, 5 per entry: itemID, readyLevel, source (string index), dungeon area ID, boss NPC ID
   d = {nums(O.d)},
   s = {{
 {(','+chr(10)).join(lstr(O.s[i]) for i in range(1, len(O.s) + 1))},

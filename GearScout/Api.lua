@@ -7,7 +7,7 @@ local _, ns = ...
 --   GearScoutAPI.IsReady()               -> true once the item index and first scan are done
 --   GearScoutAPI.ScoreItem(linkOrID)     -> { score, slot, equippedScore, delta, pct } or nil
 --   GearScoutAPI.GetUpgrades()           -> { { itemID, link, slot, delta, pct, later, sourceText,
---                                              source = { kind, questID, dungeonName, areaID } }, ... }
+--                                              source = { kind, questID, dungeonName, areaID, npcID } }, ... }
 --   GearScoutAPI.GetDungeonUpgrades()    -> { { dungeonName, areaID, slots, bestPct }, ... }
 --   GearScoutAPI.GetRole()               -> "tank" | "melee" | "ranged" | "caster" | "healer",
 --                                           plus the stat profile key as a second value
@@ -17,7 +17,8 @@ local _, ns = ...
 --   * Everything returns cached results (copies) and never starts a scan.
 --   * Errors inside GearScout never reach the caller; you get nil instead.
 --   * source.kind is "quest", "dungeon", "bag" (already in your bags) or "drop" (seen dropping in a
---     dungeon you ran). areaID is Questie's area ID (a dungeon's main ID for dungeons).
+--     dungeon you ran). areaID is Questie's area ID (a dungeon's main ID for dungeons). npcID is the
+--     boss or mob that drops a dungeon item (dungeon sources only).
 --   * pct is nil when the slot is empty. bestPct counts an empty slot as 100.
 --   * slot is the inventory slot the item would replace (the weaker ring/trinket; 16 for two-handers).
 --   * When at least one callback is registered, GearScout keeps its results fresh by itself: it scans
@@ -67,7 +68,8 @@ api.GetUpgrades = Safe(function()
         out[#out + 1] = {
             itemID = v.itemID, link = v.link, slot = v.slot, delta = v.gain, pct = v.pct,
             later = v.later, sourceText = v.src,
-            source = { kind = v.kind, questID = v.questID, dungeonName = DungeonNameFor(v), areaID = v.areaID },
+            source = { kind = v.kind, questID = v.questID, dungeonName = DungeonNameFor(v), areaID = v.areaID,
+                       npcID = v.npcID },
         }
     end
     return out

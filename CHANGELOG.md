@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+_GitHub only: an API addition for other addons, no change for players._
+- `GearScoutAPI.GetUpgrades()` sources now include `npcID`: the boss or mob that drops a dungeon item
+
 ## 1.0.0
 - **`GearScoutAPI` for other addons** (read-only): item scores, the latest upgrades with their sources, a per-dungeon summary, and the current role, plus a callback when a scan finishes or the role changes. See "For addon authors" in the README
 - Upgrades now record where they come from in detail (quest ID, dungeon, Questie area ID), and quests inside a dungeon count toward that dungeon

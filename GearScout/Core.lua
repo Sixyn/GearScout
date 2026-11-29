@@ -219,7 +219,7 @@ local function FromDatabase(list, index)
            and not (dungeon and offLimits[dungeon])
            and not (e.questID and done and done(e.questID)) then
             list[#list + 1] = { id = e.id, src = e.src, ready = e.ready, place = e.place,
-                                kind = e.kind, questID = e.questID, areaID = e.areaID }
+                                kind = e.kind, questID = e.questID, areaID = e.areaID, npcID = e.npcID }
         end
     end
 end
@@ -318,7 +318,7 @@ local function Evaluate(candidates)
                         pct = cur > 0 and (gain / cur * 100) or nil,
                         slot = slot, group = slots[1], readyAt = readyAt,
                         later = readyAt > lvl and readyAt or nil, place = c.place,
-                        itemID = c.id, kind = c.kind, questID = c.questID, areaID = c.areaID,
+                        itemID = c.id, kind = c.kind, questID = c.questID, areaID = c.areaID, npcID = c.npcID,
                     }
                 end
             end
