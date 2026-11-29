@@ -4,6 +4,8 @@
 
 A World of Warcraft: Forever addon that checks your gear and shows the best upgrades you can get soon, from quests and dungeons, scored for your class and spec.
 
+<p align="center"><img src="docs/screenshot-gs-ui.png" alt="The /gs ui window: biggest upgrade and best places to go at the top, then each gear slot with what you're wearing and the two best upgrades" width="820"></p>
+
 ## Install
 
 1. Go to **[Releases](../../releases/latest)** and download `GearScout-x.y.z.zip`.
