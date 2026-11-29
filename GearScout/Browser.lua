@@ -1,6 +1,6 @@
 local _, ns = ...
 
--- /gearup ui — one row per gear slot: what you're wearing, then the two best
+-- /gs ui — one row per gear slot: what you're wearing, then the two best
 -- upgrades and where to get them.
 
 local SLOTS = {

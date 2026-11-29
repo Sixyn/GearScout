@@ -374,7 +374,7 @@ ev:SetScript("OnEvent", function(_, event, arg1)
         for i = 1, (GetNumQuestChoices() or 0) do Learn(GetQuestItemLink("choice", i), src) end
         for i = 1, (GetNumQuestRewards() or 0) do Learn(GetQuestItemLink("reward", i), src) end
     elseif event == "PLAYER_LEVEL_UP" then
-        C_Timer.After(1, function() Print("Ding! Type /gearup to see your best upgrades.") end)
+        C_Timer.After(1, function() Print("Ding! Type /gs ui to see your best upgrades.") end)
         RefreshAll()
     elseif event == "PLAYER_EQUIPMENT_CHANGED" then
         RefreshAll()
@@ -388,8 +388,9 @@ end)
 ---------------------------------------------------------------------------
 -- Slash commands
 ---------------------------------------------------------------------------
-SLASH_GEARSCOUT1 = "/gearup"
-SLASH_GEARSCOUT2 = "/gearscout"
+SLASH_GEARSCOUT1 = "/gs"
+SLASH_GEARSCOUT2 = "/gearup"
+SLASH_GEARSCOUT3 = "/gearscout"
 SlashCmdList.GEARSCOUT = function(msg)
     local cmd, arg = (msg or ""):lower():match("^(%S*)%s*(.-)$")
     if cmd == "" then
@@ -431,6 +432,6 @@ SlashCmdList.GEARSCOUT = function(msg)
             Print("Scoring as: " .. ns.RoleLabel())
         end)
     else
-        Print("/gearup — top 2 upgrades | /gearup ui — browse every slot | /gearup role — show or set your role | /gearup ahead N — look N levels ahead | /gearup spec — talent check | /gearup verify — data check")
+        Print("/gs — top 2 upgrades | /gs ui — browse every slot | /gs role — show or set your role | /gs ahead N — look N levels ahead | /gs spec — talent check | /gs verify — data check  (/gearup works too)")
     end
 end

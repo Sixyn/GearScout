@@ -12,16 +12,18 @@ Questie is **not** required. GearScout ships with its own copy of the quest and 
 
 ## Use
 
+Every command also works as `/gearup` (handy if another addon, such as GearScore, already uses `/gs`).
+
 | Command | What it does |
 |---|---|
-| `/gearup` | Small window with your two best upgrades |
-| `/gearup ui` | Every gear slot: what you're wearing, then upgrades 1 and 2 and where to get them |
-| `/gearup role` | Show your role, or set one: `tank`, `melee`, `ranged`, `caster`, `healer`, `auto` |
-| `/gearup ahead N` | How many levels ahead to look (default 3) |
-| `/gearup spec` | Show the talent points GearScout read, for troubleshooting |
-| `/gearup verify` | Show where the data came from and how many items were checked |
+| `/gs` | Small window with your two best upgrades |
+| `/gs ui` | Every gear slot: what you're wearing, then upgrades 1 and 2 and where to get them |
+| `/gs role` | Show your role, or set one: `tank`, `melee`, `ranged`, `caster`, `healer`, `auto` |
+| `/gs ahead N` | How many levels ahead to look (default 3) |
+| `/gs spec` | Show the talent points GearScout read, for troubleshooting |
+| `/gs verify` | Show where the data came from and how many items were checked |
 
-In the `/gearup ui` window: hover for the tooltip, **Shift-click** to link in chat, **Ctrl-click** to preview on your character, and click the **Role** button to switch roles.
+In the `/gs ui` window: hover for the tooltip, **Shift-click** to link in chat, **Ctrl-click** to preview on your character, and click the **Role** button to switch roles.
 
 ## How it works
 
