@@ -114,6 +114,15 @@ function ns.Score(link)
     return s
 end
 
+-- Adds where an upgrade comes from to the bottom of an item tooltip.
+function ns.AddSourceToTooltip(tip, src, later)
+    if not src then return end
+    tip:AddLine(" ")
+    tip:AddLine("GearScout: " .. src, 0.2, 1, 0.6, true)
+    if later then tip:AddLine("Ready at level " .. later, 1, 0.82, 0, true) end
+    tip:Show()
+end
+
 local function SlotScore(slot)
     return ns.Score(GetInventoryItemLink("player", slot))
 end
@@ -152,11 +161,20 @@ end
 
 -- Everything from QuestieDB you can do soon: content no more than `lookahead`
 -- levels above you, and not so far below that it can't beat what you wear.
+-- Dungeons inside the other faction's capital city, which you can't realistically run.
+local ENEMY_CITY_DUNGEON = {
+    Horde = { ["The Stockade"] = true },
+    Alliance = { ["Ragefire Chasm"] = true },
+}
+
 local function FromDatabase(list, index)
     local lvl, ahead = UnitLevel("player"), GearScoutDB.lookahead
     local done = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted
+    local offLimits = ENEMY_CITY_DUNGEON[UnitFactionGroup("player")] or {}
     for _, e in ipairs(index) do
+        local dungeon = e.kind == "dungeon" and e.src:match("^(.-) %(")
         if e.ready <= lvl + ahead and e.ready >= lvl - 12
+           and not (dungeon and offLimits[dungeon])
            and not (e.questID and done and done(e.questID)) then
             list[#list + 1] = { id = e.id, src = e.src, ready = e.ready }
         end

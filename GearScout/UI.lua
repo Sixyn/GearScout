@@ -57,6 +57,7 @@ for i = 1, 2 do
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetHyperlink(self.link)
         GameTooltip:Show()
+        ns.AddSourceToTooltip(GameTooltip, self.src, self.later)
     end)
     r:SetScript("OnLeave", GameTooltip_Hide)
     r:SetScript("OnClick", function(self)
@@ -69,7 +70,7 @@ local function Show(picks, total)
     for i, r in ipairs(rows) do
         local p = picks[i]
         if p then
-            r.link = p.link
+            r.link, r.src, r.later = p.link, p.src, p.later
             r.icon:SetTexture(p.icon)
             r.name:SetText(p.link)
             local gain = ("|cff00ff00+%.1f|r"):format(p.gain)

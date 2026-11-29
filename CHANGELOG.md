@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.3
+- Hovering an upgrade now shows its full source and the level you'll be ready for it at the bottom of the tooltip, so long dungeon and boss names are never cut off
+- The Stockade no longer shows for Horde, and Ragefire Chasm no longer shows for Alliance, since they're inside the other faction's capital
+
 ## 0.5.2
 - New logo, now also the addon's icon in the AddOns list
 

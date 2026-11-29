@@ -126,6 +126,7 @@ local function MakeCell(parent, x, kind)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetHyperlink(self.link)
         GameTooltip:Show()
+        ns.AddSourceToTooltip(GameTooltip, self.src, self.later)
     end)
     c:SetScript("OnLeave", GameTooltip_Hide)
     c:SetScript("OnClick", function(self)
@@ -134,8 +135,8 @@ local function MakeCell(parent, x, kind)
         elseif IsModifiedClick("DRESSUP") then DressUpItemLink(self.link) end
     end)
 
-    function c:Set(link, icon, l2, l3)
-        self.link = link
+    function c:Set(link, icon, l2, l3, src, later)
+        self.link, self.src, self.later = link, src, later
         self.icon:SetTexture(icon or QUESTION)
         self.icon:SetDesaturated(not link)
         self.name:SetText(link or "|cff808080—|r")
@@ -217,7 +218,8 @@ local function Render()
             for i, cell in ipairs({ r.opt1, r.opt2 }) do
                 local p = opts[i]
                 if p then
-                    cell:Set(p.link, p.icon, UpgradeText(p))
+                    local l2, l3 = UpgradeText(p)
+                    cell:Set(p.link, p.icon, l2, l3, p.src, p.later)
                     cell:SetAlpha(1)
                 else
                     cell:Set(nil, nil, i == 1 and "No upgrade found" or "")
