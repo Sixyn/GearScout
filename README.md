@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" width="200" alt="GearScout logo"></p>
+
 # GearScout
 
 A World of Warcraft: Forever addon that checks your gear and shows the best upgrades you can get soon, from quests and dungeons, scored for your class and spec.
