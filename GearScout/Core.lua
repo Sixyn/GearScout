@@ -31,7 +31,19 @@ local FIXED = {
 }
 local RANGED_LOC = { INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true }
 
-local function SlotsFor(loc, cr, rr)
+local BaseSlots
+-- With classID/subclassID: also leaves out the main hand for weapon types you don't want there
+local function SlotsFor(loc, cr, rr, classID, subclassID)
+    local slots = BaseSlots(loc, cr, rr)
+    if not slots or classID ~= Enum.ItemClass.Weapon or not ns.MainHandAllowed or ns.MainHandAllowed(subclassID) then
+        return slots
+    end
+    local out = {}
+    for _, s in ipairs(slots) do if s ~= 16 then out[#out + 1] = s end end
+    return #out > 0 and out or nil
+end
+
+function BaseSlots(loc, cr, rr)
     if FIXED[loc] then return FIXED[loc] end
     if loc == "INVTYPE_WEAPON" then return (cr.dual and rr.dual) and {16, 17} or {16} end
     if loc == "INVTYPE_WEAPONOFFHAND" then return (cr.dual and rr.dual) and {17} or nil end
@@ -52,7 +64,7 @@ local function Setup()
     local _, class = UnitClass("player")
     ns.role, ns.lastRole = role, role
     ns.profileKey = ns.GetProfileKey()
-    ns.profile = ns.PROFILES[ns.profileKey] or ns.PROFILES[role] or ns.PROFILES.melee_str
+    ns.profile = ns.EffectiveProfile(ns.PROFILES[ns.profileKey] or ns.PROFILES[role] or ns.PROFILES.melee_str)
     ns.classRules = ns.CLASS_RULES[class] or ns.CLASS_RULES.WARRIOR
     ns.roleRules = ns.ROLE_RULES[role] or ns.ROLE_RULES.melee_str
 end
@@ -300,9 +312,10 @@ local function Evaluate(candidates)
         -- Quest rewards and items already in your bags always count.
         local skipBoE = GearScoutDB.hideBoE and bindType == BIND_ON_EQUIP
             and (c.kind == "dungeon" or c.kind == "drop")
-        if name and not skipBoE and not equippedIDs[c.id] and CanUse(minLevel, loc, classID, subclassID) then
+        if name and not skipBoE and not equippedIDs[c.id] and CanUse(minLevel, loc, classID, subclassID)
+           and SlotsFor(loc, ns.classRules, ns.roleRules, classID, subclassID) then
             link = c.link or link
-            local slots = SlotsFor(loc, ns.classRules, ns.roleRules)
+            local slots = SlotsFor(loc, ns.classRules, ns.roleRules, classID, subclassID)
             local slot, cur
             if loc == "INVTYPE_2HWEAPON" then
                 slot, cur = 16, SlotScore(16) + SlotScore(17) -- a two-hander replaces both hands
@@ -542,6 +555,28 @@ end)
 ---------------------------------------------------------------------------
 -- Slash commands
 ---------------------------------------------------------------------------
+-- After a scoring setting changes: rescore everything with the new profile
+local function Rescore()
+    wipe(scoreCache)
+    Setup()
+    RefreshAll()
+end
+ns.Rescore = Rescore
+
+local function ShowStats()
+    Setup()
+    Print("Scoring as " .. (ns.profile.label or "?"))
+    local parts = {}
+    for i, e in ipairs(ns.StatRanking(ns.profile)) do
+        if i > 8 then break end
+        parts[#parts + 1] = (ns.STAT_LABEL[e[1]] or e[1])
+    end
+    Print("Stat priority: " .. table.concat(parts, " > "))
+    Print("Main hand: " .. ns.MainHandLabel())
+    if ns.StatOrder() then Print("Your order is on. /gs stats reset goes back to the spec's priority.") end
+end
+ns.ShowStats = ShowStats
+
 -- Hide or show Bind on Equip drops (the /gs boe command and the checkbox in /gs ui)
 function ns.SetHideBoE(on)
     GearScoutDB.hideBoE = on and true or false
@@ -572,9 +607,12 @@ function ns.Compare(link)
     itemLink = itemLink or link
     local id = C_Item.GetItemInfoInstant(itemLink)
     local r = { against = {} }
-    local slots = SlotsFor(loc, ns.classRules, ns.roleRules)
+    local slots = SlotsFor(loc, ns.classRules, ns.roleRules, classID, subclassID)
     if not slots or not CanUse(minLevel, loc, classID, subclassID, true) then
         r.usable = false
+        if SlotsFor(loc, ns.classRules, ns.roleRules) and CanUse(minLevel, loc, classID, subclassID, true) then
+            r.why = "not a main-hand type you use (" .. ns.MainHandLabel() .. ")"
+        end
         return r
     end
     r.usable = true
@@ -634,7 +672,7 @@ function ns.AddScoreToTooltip(tip, link)
     local label = ns.profile and ns.profile.label or "?"
     tip:AddLine(" ")
     if r.usable == false then
-        tip:AddLine("GearScout: not for your class or role (" .. label .. ")", 0.5, 0.5, 0.5, true)
+        tip:AddLine("GearScout: " .. (r.why or ("not for your class or role (" .. label .. ")")), 0.5, 0.5, 0.5, true)
         tip:Show()
         return
     end
@@ -698,7 +736,11 @@ local function ExplainItem(link)
         end
         Print("Scoring as " .. (ns.profile.label or "?") .. ". Change with /gs role.")
         local score = Show(itemLink, "Item")
-        local slots = SlotsFor(loc, ns.classRules, ns.roleRules)
+        local slots = SlotsFor(loc, ns.classRules, ns.roleRules, classID, subclassID)
+        if not slots and SlotsFor(loc, ns.classRules, ns.roleRules) then
+            Print("|cffff5555Not a main-hand type you use: " .. ns.MainHandLabel() .. ". Change with /gs weapons.|r")
+            return
+        end
         if not slots then
             Print("|cffff5555Your class or role can't use this in any slot.|r")
             return
@@ -761,6 +803,22 @@ SlashCmdList.GEARSCOUT = function(msg)
     elseif cmd == "tooltip" then
         GearScoutDB.tooltip = GearScoutDB.tooltip == false
         Print("Item tooltips " .. (GearScoutDB.tooltip and "now show" or "no longer show") .. " the GearScout comparison. (GearScout's own windows always do.)")
+    elseif cmd == "pvp" then
+        local on = arg == "on" or (arg ~= "off" and not ns.IsPvP())
+        ns.SetPvP(on)
+        Print(on and "PvP weights on: Hit and Expertise count for less, Stamina and Crit for more."
+            or "PvP weights off: back to PvE weights.")
+        Rescore()
+    elseif cmd == "stats" then
+        if arg == "" then return ShowStats() end
+        if ns.SetStatOrder(arg) then Rescore(); ShowStats() end
+    elseif cmd == "weapons" or cmd == "weapon" then
+        if arg ~= "" then
+            if not ns.SetMainHandTypes(arg) then return end
+            Rescore()
+        end
+        Setup()
+        Print("Main-hand upgrades: " .. ns.MainHandLabel() .. ". Change with /gs weapons dagger sword | any | auto")
     elseif cmd == "boe" then
         ns.SetHideBoE(not GearScoutDB.hideBoE)
     elseif cmd == "spec" then
@@ -777,6 +835,6 @@ SlashCmdList.GEARSCOUT = function(msg)
             Print("Scoring as: " .. ns.RoleLabel())
         end)
     else
-        Print("/gs — top 2 upgrades | /gs ui — browse every slot | /gs role — show or set your role | /gs ahead N — look N levels ahead | /gs item [item] — how an item scores | /gs tooltip — comparison on item tooltips on/off | /gs boe — hide/show Bind on Equip drops | /gs minimap — show/hide the minimap button | /gs spec — talent check | /gs verify — data check  (/gearup works too)")
+        Print("/gs — top 2 upgrades | /gs ui — browse every slot | /gs role — show or set your role | /gs ahead N — look N levels ahead | /gs item [item] — how an item scores | /gs tooltip — comparison on item tooltips on/off | /gs boe — hide/show Bind on Equip drops | /gs pvp — PvP weights on/off | /gs stats [agi > crit > ...] — show or set your stat order | /gs weapons [dagger ...] — main-hand types | /gs minimap — show/hide the minimap button | /gs spec — talent check | /gs verify — data check  (/gearup works too)")
     end
 end

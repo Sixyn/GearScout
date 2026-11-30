@@ -25,6 +25,9 @@ Every command also works as `/gearup` (handy if another addon, such as GearScore
 | `/gs role` | Show your role, or set one: `tank`, `melee`, `ranged`, `caster`, `healer`, `auto` |
 | `/gs minimap` | Hide or show the minimap button (hover it for your biggest upgrade and best place to go; left-click `/gs ui`, right-click `/gs`, drag to move) |
 | `/gs tooltip` | Turn the comparison on item tooltips on or off |
+| `/gs stats` | Show the stat priority GearScout is using. `/gs stats agi > crit > hit > ap` sets your own order (best first); `/gs stats reset` goes back to your spec's |
+| `/gs pvp` | PvP stat weights on or off (less Hit and Expertise, more Crit and Stamina). Also a checkbox in `/gs ui` |
+| `/gs weapons` | Main-hand weapon types to suggest: `dagger`, `sword`, `mace`, `axe`, `fist` (several are fine), `any`, or `auto` for your spec's default (daggers for Assassination and Subtlety rogues) |
 | `/gs boe` | Hide or show Bind on Equip dungeon drops (also a checkbox at the top of `/gs ui`). Quest rewards and items in your bags always show |
 | `/gs item` + Shift-click an item | How that item scores for you, stat by stat, compared with what you're wearing |
 | `/gs ahead N` | How many levels ahead to look (default 3) |

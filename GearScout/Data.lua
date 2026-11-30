@@ -85,7 +85,16 @@ ns.PROFILES = {
         armor = 0.004, hit = 10, crit = 12, haste = 8, mp5 = 0.3, rangedDPS = 7.5, meleeDPS = 0.3 },
     HUNTER_SV = P{ label = "Survival Hunter", agi = 1, int = 0.2, sta = 0.4, ap = 0.5, rap = 0.4, armor = 0.004,
         hit = 10, crit = 12, exp = 8, haste = 8, meleeDPS = 5, rangedDPS = 4 },
-    -- Rogue (Agility = 1 AP + crit)
+    -- Rogue (Agility = 1 AP + crit). Specs follow Icy Veins' Forever pages:
+    -- Assassination and Combat put Hit first, Subtlety puts weapon damage first,
+    -- then Expertise (6.5%) and Hit (8%). Backstab, Ambush and Mutilate need a dagger.
+    -- Agility edges out Attack Power (2 AP = 1 Agility of item budget; Agility adds crit too).
+    ROGUE_ASSN = P{ label = "Assassination Rogue", agi = 1, str = 0.5, ap = 0.45, sta = 0.35, armor = 0.004,
+        hit = 13, crit = 12, exp = 9, haste = 9, meleeDPS = 6, rangedDPS = 0.2, mainHand = { 15 } },
+    ROGUE_COMBAT = P{ label = "Combat Rogue", agi = 1, str = 0.5, ap = 0.45, sta = 0.35, armor = 0.004,
+        hit = 13, crit = 11, exp = 9, haste = 9, meleeDPS = 7, rangedDPS = 0.2 },
+    ROGUE_SUB = P{ label = "Subtlety Rogue", agi = 1, str = 0.4, ap = 0.45, sta = 0.35, armor = 0.004,
+        hit = 11, crit = 9, exp = 11, haste = 7, meleeDPS = 9, rangedDPS = 0.2, mainHand = { 15 } },
     ROGUE = P{ label = "Rogue", agi = 1, str = 0.5, ap = 0.5, sta = 0.35, armor = 0.004, hit = 12, crit = 12, exp = 9,
         haste = 10, meleeDPS = 6, rangedDPS = 0.2 },
     -- Priest
@@ -144,7 +153,7 @@ ns.SPEC_PROFILE = {
     WARRIOR = { "WARRIOR_ARMS", "WARRIOR_FURY", "WARRIOR_PROT" },
     PALADIN = { "PALADIN_HOLY", "PALADIN_PROT", "PALADIN_RET" },
     HUNTER  = { "HUNTER_BM", "HUNTER_MM", "HUNTER_SV" },
-    ROGUE   = { "ROGUE", "ROGUE", "ROGUE" },
+    ROGUE   = { "ROGUE_ASSN", "ROGUE_COMBAT", "ROGUE_SUB" },
     PRIEST  = { "PRIEST_HEAL", "PRIEST_HEAL", "PRIEST_SHADOW" },
     SHAMAN  = { "SHAMAN_ELE", "SHAMAN_ENH", "SHAMAN_RESTO" },
     MAGE    = { "MAGE_ARCANE", "MAGE_FIRE", "MAGE_FROST" },

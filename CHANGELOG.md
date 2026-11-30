@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+- **Rogue specs scored separately:** Assassination, Combat and Subtlety each have their own stat priority, from Icy Veins' WoW Forever pages (Subtlety puts weapon damage first, then Expertise and Hit). Agility now edges out Attack Power for rogues
+- **Main-hand weapon types:** Assassination and Subtlety only get daggers suggested for the main hand (Backstab, Ambush and Mutilate need one); other weapons can still show for the off hand. Choose your own with `/gs weapons dagger`, `/gs weapons sword fist`, `/gs weapons any`, or `/gs weapons auto` for your spec's default
+- **PvP weights:** tick "PvP" at the top of `/gs ui` or type `/gs pvp`. Players are easier to hit than bosses, so Hit and Expertise count for half, and Crit and Stamina count for more
+- **Your own stat order:** `/gs stats agi > crit > hit > ap` makes each stat in your list count more than the next one. `/gs stats` shows the priority GearScout is using, and `/gs stats reset` goes back to your spec's
+- Hover the Role button in `/gs ui` to see your current stat priority and main-hand types
+- PvP, stat order and weapon types are saved per character
+
 ## 1.2.0
 - **Drop chances:** dungeon upgrades in `/gs ui` now show how likely they are to drop (for example "20% drop"), colored green (15%+), yellow (5-15%) or orange (under 5%), so you can tell a likely drop from a long shot
 - Item tooltips show the drop chance and which boss drops it

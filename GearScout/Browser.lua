@@ -55,6 +55,18 @@ roleBtn:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:AddLine("Scoring role")
     GameTooltip:AddLine("Click to cycle: Auto (from your talents), then each role.", 1, 1, 1, true)
+    if ns.profile and ns.StatRanking then
+        local parts = {}
+        for i, e in ipairs(ns.StatRanking(ns.profile)) do
+            if i > 6 then break end
+            parts[#parts + 1] = ns.STAT_LABEL[e[1]] or e[1]
+        end
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("Scoring as " .. (ns.profile.label or "?"), 1, 0.82, 0, true)
+        GameTooltip:AddLine("Priority: " .. table.concat(parts, " > "), 1, 1, 1, true)
+        GameTooltip:AddLine("Main hand: " .. ns.MainHandLabel(), 1, 1, 1, true)
+        GameTooltip:AddLine("Change with /gs stats, /gs weapons or /gs pvp", 0.6, 0.6, 0.6, true)
+    end
     GameTooltip:Show()
 end)
 roleBtn:SetScript("OnLeave", GameTooltip_Hide)
@@ -74,6 +86,25 @@ hideBoE:SetScript("OnEnter", function(self)
 end)
 hideBoE:SetScript("OnLeave", GameTooltip_Hide)
 hideBoE:SetScript("OnClick", function(self) ns.SetHideBoE(self:GetChecked()) end)
+
+-- PvP weights (same setting as /gs pvp)
+local pvp = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+pvp:SetSize(24, 24)
+pvp:SetPoint("RIGHT", hideBoE, "LEFT", -40, 0)
+local pvpText = pvp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+pvpText:SetPoint("LEFT", pvp, "RIGHT", 2, 0)
+pvpText:SetText("PvP")
+pvp:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine("PvP stat weights")
+    GameTooltip:AddLine("Players are easier to hit than bosses, so Hit and Expertise count for less, and Stamina and Crit count for more. Same as /gs pvp.", 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+pvp:SetScript("OnLeave", GameTooltip_Hide)
+pvp:SetScript("OnClick", function(self)
+    ns.SetPvP(self:GetChecked())
+    ns.Rescore()
+end)
 
 local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
 close:SetPoint("TOPRIGHT", -2, -2)
@@ -392,6 +423,7 @@ function ns.RefreshBrowser()
     local role, why = ns.GetRole()
     roleBtn:SetText(("Role: %s%s"):format(ns.ROLE_NAME[role] or role, why == "set by you" and "" or " (auto)"))
     hideBoE:SetChecked(GearScoutDB.hideBoE == true)
+    pvp:SetChecked(ns.IsPvP())
     status:SetText("Checking your gear...")
     ns.Scan(OnScan)
 end
