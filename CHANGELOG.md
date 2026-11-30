@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.1
+- The minimap button's tooltip shows GearScout's version number
+
 ## 1.3.0
 - **Rogue specs scored separately:** Assassination, Combat and Subtlety each have their own stat priority, from Icy Veins' WoW Forever pages (Subtlety puts weapon damage first, then Expertise and Hit). Agility now edges out Attack Power for rogues
 - **Main-hand weapon types:** Assassination and Subtlety only get daggers suggested for the main hand (Backstab, Ambush and Mutilate need one); other weapons can still show for the off hand. Choose your own with `/gs weapons dagger`, `/gs weapons sword fist`, `/gs weapons any`, or `/gs weapons auto` for your spec's default

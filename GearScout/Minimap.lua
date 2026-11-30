@@ -1,9 +1,16 @@
-local _, ns = ...
+local ADDON, ns = ...
 
 -- Minimap button: left-click /gs ui, right-click /gs, drag to move.
 -- Hover shows your biggest upgrade and the best place to go.
 
 local ICON = "Interface\\AddOns\\GearScout\\Media\\Icon.png"
+
+-- The version from GearScout.toc, e.g. "v1.3.1"
+local function Version()
+    local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    local ok, v = pcall(get, ADDON, "Version")
+    return (ok and type(v) == "string" and v ~= "") and ("v" .. v) or ""
+end
 
 local btn = CreateFrame("Button", "GearScoutMinimapButton", Minimap)
 btn:SetSize(31, 31)
@@ -66,7 +73,7 @@ btn:SetScript("OnClick", function(_, button) OnClick(button) end)
 ---------------------------------------------------------------------------
 local function Fill(owner, anchor)
     GameTooltip:SetOwner(owner, anchor or "ANCHOR_LEFT")
-    GameTooltip:AddLine("GearScout")
+    GameTooltip:AddDoubleLine("GearScout", Version(), 1, 1, 1, 0.6, 0.6, 0.6)
     local x = ns.lastExtra
     if not x then
         GameTooltip:AddLine("Checking your gear...", 0.8, 0.8, 0.8)
