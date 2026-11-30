@@ -1,6 +1,9 @@
 local ADDON, ns = ...
 
-local DEFAULTS = { lookahead = 3, seen = {}, roles = {}, tooltip = true }
+local DEFAULTS = { lookahead = 3, seen = {}, roles = {}, tooltip = true, hideBoE = false }
+
+-- Item bind types (from C_Item.GetItemInfo)
+local BIND_ON_EQUIP = 2
 
 ns.SLOT_NAME = {
     [1] = "Head", [2] = "Neck", [3] = "Shoulder", [5] = "Chest", [6] = "Waist",
@@ -291,9 +294,13 @@ local function Evaluate(candidates)
     end
 
     for _, c in ipairs(candidates) do
-        local name, link, _, _, minLevel, _, _, _, loc, icon, _, classID, subclassID =
+        local name, link, _, _, minLevel, _, _, _, loc, icon, _, classID, subclassID, bindType =
             C_Item.GetItemInfo(c.link or c.id)
-        if name and not equippedIDs[c.id] and CanUse(minLevel, loc, classID, subclassID) then
+        -- /gs boe: skip Bind on Equip drops (random loot others often roll Need on or sell).
+        -- Quest rewards and items already in your bags always count.
+        local skipBoE = GearScoutDB.hideBoE and bindType == BIND_ON_EQUIP
+            and (c.kind == "dungeon" or c.kind == "drop")
+        if name and not skipBoE and not equippedIDs[c.id] and CanUse(minLevel, loc, classID, subclassID) then
             link = c.link or link
             local slots = SlotsFor(loc, ns.classRules, ns.roleRules)
             local slot, cur
@@ -534,6 +541,14 @@ end)
 ---------------------------------------------------------------------------
 -- Slash commands
 ---------------------------------------------------------------------------
+-- Hide or show Bind on Equip drops (the /gs boe command and the checkbox in /gs ui)
+function ns.SetHideBoE(on)
+    GearScoutDB.hideBoE = on and true or false
+    Print(GearScoutDB.hideBoE and "Bind on Equip drops are now hidden. Quest rewards and items in your bags still show."
+        or "Bind on Equip drops are shown again.")
+    RefreshAll()
+end
+
 SLASH_GEARSCOUT1 = "/gs"
 SLASH_GEARSCOUT2 = "/gearup"
 SLASH_GEARSCOUT3 = "/gearscout"
@@ -740,6 +755,8 @@ SlashCmdList.GEARSCOUT = function(msg)
     elseif cmd == "tooltip" then
         GearScoutDB.tooltip = GearScoutDB.tooltip == false
         Print("Item tooltips " .. (GearScoutDB.tooltip and "now show" or "no longer show") .. " the GearScout comparison. (GearScout's own windows always do.)")
+    elseif cmd == "boe" then
+        ns.SetHideBoE(not GearScoutDB.hideBoE)
     elseif cmd == "spec" then
         local pts = ns.TalentPoints()
         Print("Talent points per tree: " .. (pts and table.concat(pts, " / ") or "couldn't read them"))
@@ -754,6 +771,6 @@ SlashCmdList.GEARSCOUT = function(msg)
             Print("Scoring as: " .. ns.RoleLabel())
         end)
     else
-        Print("/gs — top 2 upgrades | /gs ui — browse every slot | /gs role — show or set your role | /gs ahead N — look N levels ahead | /gs item [item] — how an item scores | /gs tooltip — comparison on item tooltips on/off | /gs minimap — show/hide the minimap button | /gs spec — talent check | /gs verify — data check  (/gearup works too)")
+        Print("/gs — top 2 upgrades | /gs ui — browse every slot | /gs role — show or set your role | /gs ahead N — look N levels ahead | /gs item [item] — how an item scores | /gs tooltip — comparison on item tooltips on/off | /gs boe — hide/show Bind on Equip drops | /gs minimap — show/hide the minimap button | /gs spec — talent check | /gs verify — data check  (/gearup works too)")
     end
 end

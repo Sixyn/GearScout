@@ -25,6 +25,7 @@ Every command also works as `/gearup` (handy if another addon, such as GearScore
 | `/gs role` | Show your role, or set one: `tank`, `melee`, `ranged`, `caster`, `healer`, `auto` |
 | `/gs minimap` | Hide or show the minimap button (hover it for your biggest upgrade and best place to go; left-click `/gs ui`, right-click `/gs`, drag to move) |
 | `/gs tooltip` | Turn the comparison on item tooltips on or off |
+| `/gs boe` | Hide or show Bind on Equip dungeon drops (also a checkbox at the top of `/gs ui`). Quest rewards and items in your bags always show |
 | `/gs item` + Shift-click an item | How that item scores for you, stat by stat, compared with what you're wearing |
 | `/gs ahead N` | How many levels ahead to look (default 3) |
 | `/gs spec` | Show the talent points GearScout read, for troubleshooting |

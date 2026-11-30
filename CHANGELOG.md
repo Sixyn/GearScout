@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.0
+- **Hide Bind on Equip drops:** tick "Hide BoE drops" at the top of `/gs ui`, or type `/gs boe`, to leave BoE dungeon drops out of your upgrades. Quest rewards and items already in your bags always show. Off by default, and remembered between sessions
+
 ## 1.0.1
 _GitHub only: an API addition for other addons, no change for players._
 - `GearScoutAPI.GetUpgrades()` sources now include `npcID`: the boss or mob that drops a dungeon item
