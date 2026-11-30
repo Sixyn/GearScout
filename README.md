@@ -6,6 +6,8 @@ A World of Warcraft: Forever addon that checks your gear and shows the best upgr
 
 <p align="center"><img src="docs/screenshot-gs-ui.png" alt="The /gs ui window: biggest upgrade and best places to go at the top, then each gear slot with what you're wearing and the two best upgrades" width="820"></p>
 
+<p align="center"><img src="docs/screenshot-minimap.png" alt="The minimap button tooltip: GearScout's version, the biggest upgrade (Sword of Omen, +33.3) and the best place to go (Scarlet Monastery, 8 upgrades)" width="376"></p>
+
 ## Install
 
 1. Go to **[Releases](../../releases/latest)** and download `GearScout-x.y.z.zip`.
