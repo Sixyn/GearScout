@@ -3,7 +3,7 @@
 ## IconTexture: Interface\AddOns\GearScout\Media\Icon.png
 ## Notes: Suggests the best gear upgrades from quests and dungeons for your class and spec. Quest/dungeon data from Questie (GPL-3.0).
 ## Author: Sixyn
-## Version: 1.1.0
+## Version: 1.2.0
 ## OptionalDeps: QuestieDB
 ## X-Curse-Project-ID: 1838863
 ## AddonCompartmentFunc: GearScout_OnCompartmentClick
@@ -14,6 +14,8 @@
 Data.lua
 Roles.lua
 BundledData.lua
+DropRates.lua
+Drops.lua
 Database.lua
 Core.lua
 UI.lua

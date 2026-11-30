@@ -31,7 +31,7 @@ Every command also works as `/gearup` (handy if another addon, such as GearScore
 | `/gs spec` | Show the talent points GearScout read, for troubleshooting |
 | `/gs verify` | Show where the data came from and how many items were checked |
 
-Hover any item in the game to see how it compares with what you're wearing. In the `/gs ui` window, click an item for the full breakdown, **Shift-click** to link in chat, **Ctrl-click** to preview on your character, and click the **Role** button to switch roles.
+Hover any item in the game to see how it compares with what you're wearing, and for dungeon drops, how likely it is to drop and from which boss. Dungeon upgrades in `/gs ui` show their drop chance too (vanilla rates; Forever may differ). In the `/gs ui` window, click an item for the full breakdown, **Shift-click** to link in chat, **Ctrl-click** to preview on your character, and click the **Role** button to switch roles.
 
 ## How it works
 
@@ -61,6 +61,6 @@ Notes: `areaID` is Questie's area ID (a dungeon's main ID). `npcID` is the boss 
 
 ## Credits and license
 
-Quest and dungeon data comes from [Questie](https://github.com/Questie/Questie) / QuestieDB, © the Questie team, GPL-3.0 (see `GearScout/LICENSE-QuestieData.md`). Talent-tree detection on Forever follows the approach used by ForeverAuras.
+Quest and dungeon data comes from [Questie](https://github.com/Questie/Questie) / QuestieDB, © the Questie team, GPL-3.0 (see `GearScout/LICENSE-QuestieData.md`). Drop chances come from the [CMaNGOS Classic database](https://github.com/cmangos/classic-db), GPL-3.0 (vanilla 1.12 rates; see `tools/droprates.py`). Talent-tree detection on Forever follows the approach used by ForeverAuras.
 
 GearScout is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE).

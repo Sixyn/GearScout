@@ -326,6 +326,7 @@ local function Evaluate(candidates)
                         slot = slot, group = slots[1], readyAt = readyAt,
                         later = readyAt > lvl and readyAt or nil, place = c.place,
                         itemID = c.id, kind = c.kind, questID = c.questID, areaID = c.areaID, npcID = c.npcID,
+                        dropChance = (c.kind == "dungeon" or c.kind == "drop") and ns.DropChance(c.id, c.npcID) or nil,
                     }
                 end
             end
@@ -651,6 +652,11 @@ function ns.AddScoreToTooltip(tip, link)
         tip:AddDoubleLine("   " .. d.name .. " " .. Fmt(d.amount), ("%+.1f"):format(d.pts), 0.85, 0.85, 0.85, c[1], c[2], c[3])
     end
     if r.later then tip:AddLine("   Usable at level " .. r.later, 1, 0.82, 0) end
+    local chance, npc = ns.DropChance((C_Item.GetItemInfoInstant(link)))
+    if chance then
+        tip:AddLine(("   Drop chance: %s from %s |cff808080(vanilla rate)|r")
+            :format(ns.FormatChance(chance), ns.DropperName(npc) or "its boss"), 0.85, 0.85, 0.85, true)
+    end
     tip:Show()
 end
 

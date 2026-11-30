@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+- **Drop chances:** dungeon upgrades in `/gs ui` now show how likely they are to drop (for example "20% drop"), colored green (15%+), yellow (5-15%) or orange (under 5%), so you can tell a likely drop from a long shot
+- Item tooltips show the drop chance and which boss drops it
+- Rates are vanilla (1.12) drop rates from the CMaNGOS Classic database. WoW Forever may have changed some, and items new in Forever don't have one yet
+
 ## 1.1.0
 - **Hide Bind on Equip drops:** tick "Hide BoE drops" at the top of `/gs ui`, or type `/gs boe`, to leave BoE dungeon drops out of your upgrades. Quest rewards and items already in your bags always show. Off by default, and remembered between sessions
 

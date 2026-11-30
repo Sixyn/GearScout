@@ -330,6 +330,7 @@ end
 local function UpgradeText(p)
     local gain = ("|cff00ff00+%.1f|r score"):format(p.gain)
     if p.pct then gain = gain .. (" (+%d%%)"):format(p.pct) end
+    if p.dropChance then gain = gain .. "  " .. ns.FormatChance(p.dropChance) .. " drop" end
     if p.later then gain = gain .. ("  |cffffd100at level %d|r"):format(p.later) end
     return gain, p.src
 end
