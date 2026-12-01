@@ -17,14 +17,20 @@ end
 ---------------------------------------------------------------------------
 -- Weapon types
 ---------------------------------------------------------------------------
--- Weapon subclass IDs (one-handed types only for the main hand list)
+-- Weapon subclass IDs, by family (one- and two-handed together)
 local WEAPON = {
-    dagger = 15, sword = 7, mace = 4, axe = 0, fist = 13,
+    dagger = { 15 }, sword = { 7, 8 }, mace = { 4, 5 }, axe = { 0, 1 }, fist = { 13 },
+    staff = { 10 }, polearm = { 6 },
 }
-local WEAPON_NAME = { [15] = "Daggers", [7] = "Swords", [4] = "Maces", [0] = "Axes", [13] = "Fist weapons" }
+local FAMILY_NAME = {
+    [15] = "Daggers", [7] = "Swords", [8] = "Swords", [4] = "Maces", [5] = "Maces", [0] = "Axes", [1] = "Axes",
+    [13] = "Fist weapons", [10] = "Staves", [6] = "Polearms",
+}
+local TWO_HAND = { [1] = true, [5] = true, [8] = true, [10] = true, [6] = true }
 local WEAPON_ALIAS = {
     dagger = "dagger", daggers = "dagger", sword = "sword", swords = "sword", mace = "mace", maces = "mace",
     axe = "axe", axes = "axe", fist = "fist", fists = "fist", fistweapon = "fist", fistweapons = "fist",
+    staff = "staff", staves = "staff", polearm = "polearm", polearms = "polearm",
 }
 
 -- The main-hand types to recommend: your choice, else your spec's default (nil = any)
@@ -33,7 +39,15 @@ function ns.MainHandTypes()
     if mine == "any" then return nil, "set by you" end
     if type(mine) == "table" then return mine, "set by you" end
     local p = ns.baseProfile or ns.profile
-    if p and p.mainHand then return p.mainHand, p.label end
+    if p and p.mainHand then
+        -- Specs that dual wield once they can (Enhancement): one-handers only after Dual Wield
+        if p.dualWieldOneHand and CanDualWield and CanDualWield() then
+            local list = {}
+            for _, t in ipairs(p.mainHand) do if not TWO_HAND[t] then list[#list + 1] = t end end
+            return list, p.label .. ", dual wield"
+        end
+        return p.mainHand, p.label
+    end
     return nil
 end
 
@@ -47,8 +61,11 @@ end
 function ns.MainHandLabel()
     local types, why = ns.MainHandTypes()
     if not types then return "any weapon type" .. (why and (" (" .. why .. ")") or "") end
-    local names = {}
-    for _, t in ipairs(types) do names[#names + 1] = WEAPON_NAME[t] or tostring(t) end
+    local names, seen = {}, {}
+    for _, t in ipairs(types) do
+        local n = FAMILY_NAME[t] or tostring(t)
+        if not seen[n] then seen[n] = true; names[#names + 1] = n end
+    end
     return table.concat(names, ", ") .. (why and (" (" .. why .. ")") or "")
 end
 
@@ -64,10 +81,13 @@ function ns.SetMainHandTypes(arg)
         for word in arg:gmatch("[%a]+") do
             local key = WEAPON_ALIAS[word]
             if not key then
-                ns.Print("Unknown weapon type '" .. word .. "'. Use dagger, sword, mace, axe, fist, any or auto.")
+                ns.Print("Unknown weapon type '" .. word .. "'. Use dagger, sword, mace, axe, fist, staff, polearm, any or auto.")
                 return false
             end
-            if not seen[key] then seen[key] = true; list[#list + 1] = WEAPON[key] end
+            if not seen[key] then
+                seen[key] = true
+                for _, id in ipairs(WEAPON[key]) do list[#list + 1] = id end
+            end
         end
         if #list == 0 then return false end
         store[CharKey()] = list

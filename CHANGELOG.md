@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1
+- **`/gs item` by name:** `/gs item gloves of holy might` (or part of the name) works, and so does `/gs [Gloves of Holy Might]` or a Shift-clicked link without the word "item". It looks through your upgrades, what you're wearing and your bags
+- **Enhancement Shaman weapons:** only axes, maces and fist weapons are suggested for the main hand (no staves or daggers). Once you have Dual Wield, two-handers are left out and one-handers are suggested for the off hand too. Change it with `/gs weapons`
+- `/gs weapons` also takes `staff` and `polearm`, and `axe`, `mace` and `sword` now include their two-handed versions
+- Bonuses that only count against some enemies ("+30 Attack Power when fighting Undead") are no longer counted as full-time stats
+
 ## 1.4.0
 - **Shaman totems:** GearScout now reads a totem's spell bonuses ("Increases damage done by Lightning Bolt...", "Increases the amount healed by Chain Heal...", "Reduces the mana cost of Lightning Bolt...") and scores them for your spec. Elemental values Lightning Bolt most, Enhancement values shocks, Restoration values Chain Heal and Healing Wave, so totems now show up as upgrades in the Ranged / Relic slot
 - `/gs item` and item tooltips show what a totem's bonus is worth to you

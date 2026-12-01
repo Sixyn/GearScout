@@ -66,6 +66,13 @@ local function Setup()
     ns.profileKey = ns.GetProfileKey()
     ns.profile = ns.EffectiveProfile(ns.PROFILES[ns.profileKey] or ns.PROFILES[role] or ns.PROFILES.melee_str)
     ns.classRules = ns.CLASS_RULES[class] or ns.CLASS_RULES.WARRIOR
+    -- Classes that learn Dual Wield later (Forever's Enhancement Shaman): off-hand weapons once you have it
+    if not ns.classRules.dual and CanDualWield and CanDualWield() then
+        local rules = {}
+        for k, v in pairs(ns.classRules) do rules[k] = v end
+        rules.dual = true
+        ns.classRules = rules
+    end
     ns.roleRules = ns.ROLE_RULES[role] or ns.ROLE_RULES.melee_str
 end
 ns.Setup = Setup
@@ -118,7 +125,10 @@ local function ScanText(link)
     if not ok or not data or not data.lines then return out, schools, relic end
     for _, line in ipairs(data.lines) do
         local t = line.leftText
-        if type(t) == "string" and not (issecretvalue and issecretvalue(t)) then
+        local conditional = type(t) == "string" and not (issecretvalue and issecretvalue(t))
+            and (t:find("when fighting", 1, true) or t:find(" against ", 1, true) or t:find("Undead", 1, true)
+                 or t:find("Demons", 1, true) or t:find("Beasts", 1, true))
+        if type(t) == "string" and not conditional and not (issecretvalue and issecretvalue(t)) then
             for _, pat in ipairs(TEXT_PATTERNS) do
                 local v = t:match(pat[2])
                 if v then out[pat[1]] = (out[pat[1]] or 0) + tonumber(v); break end
@@ -779,11 +789,44 @@ local function ExplainItem(link)
 end
 ns.ExplainItem = ExplainItem
 
+-- An item link in the text, or an item found by name: GearScout's last results, what you
+-- wear, your bags, then the game's item cache. "[Gloves of Holy Might]" and "holy might" both work.
+local function FindItem(text)
+    local link = text:match("|c.-|Hitem:.-|h.-|h|r") or text:match("|Hitem:.-|h.-|h")
+    if link then return link end
+    local want = text:gsub("^%s*%[?", ""):gsub("%]?%s*$", ""):lower()
+    if want == "" then return nil end
+    local best
+    local function Try(l)
+        if not l then return end
+        local name = C_Item.GetItemInfo(l)
+        if not name then return end
+        name = name:lower()
+        if name == want then best = l; return true end
+        if not best and name:find(want, 1, true) then best = l end
+    end
+    for _, v in ipairs((ns.lastExtra and ns.lastExtra.upgrades) or {}) do if Try(v.link) then return best end end
+    for slot = 1, 18 do if Try(GetInventoryItemLink("player", slot)) then return best end end
+    if C_Container then
+        for bag = 0, 4 do
+            for s = 1, C_Container.GetContainerNumSlots(bag) do
+                if Try(C_Container.GetContainerItemLink(bag, s)) then return best end
+            end
+        end
+    end
+    if best then return best end
+    local _, cached = C_Item.GetItemInfo(text:gsub("^%s*%[?", ""):gsub("%]?%s*$", ""))
+    return cached
+end
+
 SlashCmdList.GEARSCOUT = function(msg)
-    local itemArg = (msg or ""):match("^%s*[Ii][Tt][Ee][Mm]%s+(.+)$")
+    msg = msg or ""
+    local itemArg = msg:match("^%s*[Ii][Tt][Ee][Mm]%s+(.+)$")
+        or (msg:find("|Hitem:", 1, true) and msg) or msg:match("^%s*(%[.+%])%s*$")
     if itemArg then
-        local link = itemArg:match("|c.-|Hitem:.-|h.-|h|r") or itemArg:match("|Hitem:.-|h.-|h")
-        if link then ExplainItem(link) else Print("Usage: /gs item, then Shift-click an item into the chat box.") end
+        local link = FindItem(itemArg)
+        if link then ExplainItem(link)
+        else Print("Couldn't find that item. Try /gs item, then Shift-click the item into the chat box (or click it in /gs ui).") end
         return
     end
     local cmd, arg = (msg or ""):lower():match("^(%S*)%s*(.-)$")
@@ -849,6 +892,6 @@ SlashCmdList.GEARSCOUT = function(msg)
             Print("Scoring as: " .. ns.RoleLabel())
         end)
     else
-        Print("/gs — top 2 upgrades | /gs ui — browse every slot | /gs role — show or set your role | /gs ahead N — look N levels ahead | /gs item [item] — how an item scores | /gs tooltip — comparison on item tooltips on/off | /gs boe — hide/show Bind on Equip drops | /gs pvp — PvP weights on/off | /gs stats [agi > crit > ...] — show or set your stat order | /gs weapons [dagger ...] — main-hand types | /gs minimap — show/hide the minimap button | /gs spec — talent check | /gs verify — data check  (/gearup works too)")
+        Print("/gs — top 2 upgrades | /gs ui — browse every slot | /gs role — show or set your role | /gs ahead N — look N levels ahead | /gs item [name or Shift-click] — how an item scores | /gs tooltip — comparison on item tooltips on/off | /gs boe — hide/show Bind on Equip drops | /gs pvp — PvP weights on/off | /gs stats [agi > crit > ...] — show or set your stat order | /gs weapons [dagger ...] — main-hand types | /gs minimap — show/hide the minimap button | /gs spec — talent check | /gs verify — data check  (/gearup works too)")
     end
 end
