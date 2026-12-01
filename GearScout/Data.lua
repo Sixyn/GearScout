@@ -103,11 +103,15 @@ ns.PROFILES = {
     PRIEST_SHADOW = P{ label = "Shadow Priest", sp = 1, hit = 12, crit = 8, haste = 8, int = 0.5, spi = 0.4, sta = 0.5,
         mp5 = 0.8, armor = 0.002, rangedDPS = 0.4, school = { Shadow = 1 } },
     -- Shaman
-    SHAMAN_ELE = P{ label = "Elemental Shaman", sp = 1, hit = 10, crit = 10, haste = 8, int = 0.55, mp5 = 1, spi = 0.2,
+    -- spellUse: how much each spec leans on a spell, for totems that boost one spell
+    SHAMAN_ELE = P{ label = "Elemental Shaman", spellUse = { ["lightning bolt"] = 0.6, ["chain lightning"] = 0.15,
+        ["lava burst"] = 0.15, ["earth shock"] = 0.12, ["flame shock"] = 0.1, ["frost shock"] = 0.05 }, sp = 1, hit = 10, crit = 10, haste = 8, int = 0.55, mp5 = 1, spi = 0.2,
         sta = 0.45, armor = 0.003, school = { Nature = 1, Fire = 0.5, Frost = 0.3 } },
-    SHAMAN_ENH = P{ label = "Enhancement Shaman", str = 1, int = 0.7, agi = 0.5, sp = 0.3, ap = 0.5, sta = 0.4,
+    SHAMAN_ENH = P{ label = "Enhancement Shaman", spellUse = { ["earth shock"] = 0.35, ["lightning bolt"] = 0.3,
+        ["flame shock"] = 0.15, ["frost shock"] = 0.1, ["lightning shield"] = 0.1, ["chain lightning"] = 0.05 }, str = 1, int = 0.7, agi = 0.5, sp = 0.3, ap = 0.5, sta = 0.4,
         armor = 0.004, hit = 10, exp = 9, crit = 12, haste = 8, mp5 = 0.3, meleeDPS = 8 },
-    SHAMAN_RESTO = P{ label = "Restoration Shaman", heal = 1, sp = 1, int = 0.75, mp5 = 2, spi = 0.35, crit = 6,
+    SHAMAN_RESTO = P{ label = "Restoration Shaman", spellUse = { ["chain heal"] = 0.5, ["healing wave"] = 0.45,
+        ["lesser healing wave"] = 0.3, ["riptide"] = 0.2 }, heal = 1, sp = 1, int = 0.75, mp5 = 2, spi = 0.35, crit = 6,
         sta = 0.35, armor = 0.002 },
     -- Mage
     MAGE_ARCANE = P{ label = "Arcane Mage", sp = 1, int = 0.7, spi = 0.4, hit = 10, crit = 8, haste = 10, mp5 = 0.6,

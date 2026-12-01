@@ -113,9 +113,9 @@ local TEXT_PATTERNS = {
 }
 
 local function ScanText(link)
-    local out, schools = {}, {}
+    local out, schools, relic = {}, {}, {}
     local ok, data = pcall(C_TooltipInfo.GetHyperlink, link)
-    if not ok or not data or not data.lines then return out, schools end
+    if not ok or not data or not data.lines then return out, schools, relic end
     for _, line in ipairs(data.lines) do
         local t = line.leftText
         if type(t) == "string" and not (issecretvalue and issecretvalue(t)) then
@@ -126,9 +126,12 @@ local function ScanText(link)
             -- "Increases damage done by Shadow spells and effects by up to 12."
             local school, amount = t:match("damage done by (%a+) spells and effects by up to (%d+)")
             if school then schools[school] = (schools[school] or 0) + tonumber(amount) end
+            -- Spell-specific bonuses (totems): "Increases damage done by Lightning Bolt by up to 33."
+            local e = ns.ParseRelicLine and ns.ParseRelicLine(t)
+            if e then relic[#relic + 1] = e end
         end
     end
-    return out, schools
+    return out, schools, relic
 end
 
 -- How much each stat on an item is worth under the current profile:
@@ -144,7 +147,7 @@ function ns.Breakdown(link)
         if short then amounts[short] = (amounts[short] or 0) + v end
     end
     -- Tooltip text only fills in stats the item data didn't report, so nothing counts twice
-    local text, schools = ScanText(link)
+    local text, schools, relic = ScanText(link)
     for short, v in pairs(text) do
         if amounts[short] == nil then amounts[short] = v end
     end
@@ -158,6 +161,11 @@ function ns.Breakdown(link)
         local w = (p.school and p.school[school] or 0) * (p.sp or 0)
         total = total + v * w
         parts[#parts + 1] = { "school", v, v * w, school }
+    end
+    for _, e in ipairs(relic) do
+        local pts, label = ns.RelicPoints(e, p)
+        total = total + pts
+        parts[#parts + 1] = { "relic", e.amount, pts, label }
     end
     table.sort(parts, function(a, b) return a[3] > b[3] end)
     return total, parts
@@ -591,9 +599,14 @@ SLASH_GEARSCOUT3 = "/gearscout"
 ---------------------------------------------------------------------------
 -- Comparing one item with what you're wearing (tooltips, /gs item)
 ---------------------------------------------------------------------------
-local function PartKey(part) return part[1] == "school" and ("school:" .. part[4]) or part[1] end
+local function PartKey(part)
+    if part[1] == "school" or part[1] == "relic" then return part[1] .. ":" .. part[4] end
+    return part[1]
+end
 local function PartName(part)
-    return part[1] == "school" and (part[4] .. " spell damage") or (ns.STAT_LABEL[part[1]] or part[1])
+    if part[1] == "school" then return part[4] .. " spell damage" end
+    if part[1] == "relic" then return part[4] end
+    return ns.STAT_LABEL[part[1]] or part[1]
 end
 
 -- Returns nil for things that aren't gear. Otherwise a table:
@@ -728,7 +741,8 @@ local function ExplainItem(link)
             Print(("%s %s: |cffffffff%.1f|r"):format(title, l, total))
             for _, part in ipairs(parts) do
                 local short, amount, pts = part[1], part[2], part[3]
-                local name = short == "school" and (part[4] .. " spell damage") or (ns.STAT_LABEL[short] or short)
+                local name = short == "school" and (part[4] .. " spell damage")
+                    or (short == "relic" and part[4]) or (ns.STAT_LABEL[short] or short)
                 local color = pts > 0 and "|cff00ff00" or "|cff808080"
                 print(("   %s: %s  ->  %s%.1f|r"):format(name, amount, color, pts))
             end

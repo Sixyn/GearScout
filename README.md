@@ -36,7 +36,7 @@ Every command also works as `/gearup` (handy if another addon, such as GearScore
 | `/gs spec` | Show the talent points GearScout read, for troubleshooting |
 | `/gs verify` | Show where the data came from and how many items were checked |
 
-Hover any item in the game to see how it compares with what you're wearing, and for dungeon drops, how likely it is to drop and from which boss. Dungeon upgrades in `/gs ui` show their drop chance too (vanilla rates; Forever may differ). In the `/gs ui` window, click an item for the full breakdown, **Shift-click** to link in chat, **Ctrl-click** to preview on your character, and click the **Role** button to switch roles.
+Hover any item in the game to see how it compares with what you're wearing, and for dungeon drops, how likely it is to drop and from which boss. Dungeon upgrades in `/gs ui` show their drop chance too (vanilla rates; Forever may differ). Shaman totems are scored from their spell bonuses for your spec (for example, Lightning Bolt damage for Elemental). In the `/gs ui` window, click an item for the full breakdown, **Shift-click** to link in chat, **Ctrl-click** to preview on your character, and click the **Role** button to switch roles.
 
 ## How it works
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+- **Shaman totems:** GearScout now reads a totem's spell bonuses ("Increases damage done by Lightning Bolt...", "Increases the amount healed by Chain Heal...", "Reduces the mana cost of Lightning Bolt...") and scores them for your spec. Elemental values Lightning Bolt most, Enhancement values shocks, Restoration values Chain Heal and Healing Wave, so totems now show up as upgrades in the Ranged / Relic slot
+- `/gs item` and item tooltips show what a totem's bonus is worth to you
+
 ## 1.3.1
 - The minimap button's tooltip shows GearScout's version number
 
