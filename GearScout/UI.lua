@@ -1,7 +1,7 @@
 local _, ns = ...
 
 local f = CreateFrame("Frame", "GearScoutFrame", UIParent, "BackdropTemplate")
-f:SetSize(380, 184)
+f:SetSize(380, 196)
 f:SetPoint("CENTER")
 f:SetFrameStrata("DIALOG")
 f:SetMovable(true)
@@ -63,8 +63,10 @@ for i = 1, 2 do
         ns.AddSourceToTooltip(GameTooltip, self.src, self.later)
     end)
     r:SetScript("OnLeave", GameTooltip_Hide)
-    r:SetScript("OnClick", function(self)
+    r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    r:SetScript("OnClick", function(self, button)
         if not self.link then return end
+        if button == "RightButton" then return ns.ItemMenu(self, self.link) end
         if IsModifiedClick("CHATLINK") then ChatEdit_InsertLink(self.link)
         elseif IsModifiedClick("DRESSUP") then DressUpItemLink(self.link)
         else ns.ExplainItem(self.link) end
@@ -98,7 +100,7 @@ local function Show(picks, total, _, extra)
             line = line .. ("\nBest place to go: |cffffd100%s|r (%d upgrade%s). /gs ui for more.")
                 :format(P.name, P.count, P.count == 1 and "" or "s")
         end
-        status:SetText(line)
+        status:SetText(line .. "\n|cff808080Right-click an item to ignore it.|r")
     end
 end
 

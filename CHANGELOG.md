@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+- **Ignore items:** right-click any upgrade in `/gs` or `/gs ui` and choose "Ignore this item" so it's never suggested again on that character. `/gs ignored` (or the new **Ignored** button in `/gs ui`) lists what you've ignored, with an Unignore button for each and "Unignore all". `/gs ignore` + Shift-click (or the item's name) toggles one from chat. Ignored items say so on their tooltip
+- **Two-hander vs. main hand + off hand fixed:** an off-hand weapon's DPS now counts half (the off hand hits for half damage, and special attacks use the main hand), so dual wielding no longer looks far better than a two-hander
+- `/gs item` on a two-hander now shows both hands it replaces and the totals, so the numbers add up
+- Wearing a two-hander: a one-hander, shield or off hand is now compared against the two-hander it would replace (paired with the best item in your bags for the other hand), not against an empty off-hand slot
+
 ## 1.4.1
 - **`/gs item` by name:** `/gs item gloves of holy might` (or part of the name) works, and so does `/gs [Gloves of Holy Might]` or a Shift-clicked link without the word "item". It looks through your upgrades, what you're wearing and your bags
 - **Enhancement Shaman weapons:** only axes, maces and fist weapons are suggested for the main hand (no staves or daggers). Once you have Dual Wield, two-handers are left out and one-handers are suggested for the off hand too. Change it with `/gs weapons`

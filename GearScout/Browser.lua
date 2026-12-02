@@ -142,6 +142,23 @@ local onlyText = onlyUp:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall
 onlyText:SetPoint("LEFT", onlyUp, "RIGHT", 2, 0)
 onlyText:SetText("Only slots with upgrades")
 
+-- Ignored items (same as /gs ignored)
+local ignoredBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+ignoredBtn:SetSize(110, 22)
+ignoredBtn:SetPoint("RIGHT", onlyUp, "LEFT", -16, 0)
+ignoredBtn:SetScript("OnClick", function() ns.ToggleIgnored() end)
+ignoredBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine("Ignored items")
+    GameTooltip:AddLine("Items you've told GearScout not to suggest. Right-click any upgrade to ignore it. Same as /gs ignored.", 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+ignoredBtn:SetScript("OnLeave", GameTooltip_Hide)
+function ns.UpdateIgnoredButton()
+    local n = ns.IgnoredCount and ns.IgnoredCount() or 0
+    ignoredBtn:SetText(n > 0 and ("Ignored (%d)"):format(n) or "Ignored")
+end
+
 ---------------------------------------------------------------------------
 -- Summary strip: biggest upgrade, and the best places to go
 ---------------------------------------------------------------------------
@@ -195,8 +212,10 @@ big:SetScript("OnEnter", function(self)
     ns.AddSourceToTooltip(GameTooltip, self.src, self.later)
 end)
 big:SetScript("OnLeave", GameTooltip_Hide)
-big:SetScript("OnClick", function(self)
+big:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+big:SetScript("OnClick", function(self, button)
     if not self.link then return end
+    if button == "RightButton" then return ns.ItemMenu(self, self.link) end
     if IsModifiedClick("CHATLINK") then ChatEdit_InsertLink(self.link)
     elseif IsModifiedClick("DRESSUP") then DressUpItemLink(self.link)
         else ns.ExplainItem(self.link) end
@@ -302,8 +321,13 @@ local function MakeCell(parent, x, kind)
         ns.AddSourceToTooltip(GameTooltip, self.src, self.later)
     end)
     c:SetScript("OnLeave", GameTooltip_Hide)
-    c:SetScript("OnClick", function(self)
+    c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    c:SetScript("OnClick", function(self, button)
         if not self.link then return end
+        if button == "RightButton" then
+            if kind == "upgrade" then ns.ItemMenu(self, self.link) end
+            return
+        end
         if IsModifiedClick("CHATLINK") then ChatEdit_InsertLink(self.link)
         elseif IsModifiedClick("DRESSUP") then DressUpItemLink(self.link)
         else ns.ExplainItem(self.link) end
@@ -385,7 +409,7 @@ local function Render()
             if link then
                 local note = s.pair and "your weaker one" or nil
                 r.cur:Set(link, GetInventoryItemTexture("player", slot),
-                    ("Score %.1f"):format(ns.Score(link)), note)
+                    ("Score %.1f"):format(ns.Score(link, slot)), note)
             else
                 r.cur:Set(nil, EmptyIcon(s.key), "|cffff5555Nothing equipped|r")
             end
@@ -413,7 +437,7 @@ local function OnScan(_, total, bySlot, extra)
     local withUp = 0
     for _ in pairs(lastBySlot) do withUp = withUp + 1 end
     Render()
-    status:SetText(("Level %d · %d slot%s with upgrades · hover to compare · click for details · Shift-click to link")
+    status:SetText(("Level %d · %d slot%s with upgrades · click for details · Shift-click to link · right-click to ignore")
         :format(UnitLevel("player"), withUp, withUp == 1 and "" or "s"))
 end
 
@@ -424,6 +448,7 @@ function ns.RefreshBrowser()
     roleBtn:SetText(("Role: %s%s"):format(ns.ROLE_NAME[role] or role, why == "set by you" and "" or " (auto)"))
     hideBoE:SetChecked(GearScoutDB.hideBoE == true)
     pvp:SetChecked(ns.IsPvP())
+    ns.UpdateIgnoredButton()
     status:SetText("Checking your gear...")
     ns.Scan(OnScan)
 end

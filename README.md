@@ -31,12 +31,13 @@ Every command also works as `/gearup` (handy if another addon, such as GearScore
 | `/gs pvp` | PvP stat weights on or off (less Hit and Expertise, more Crit and Stamina). Also a checkbox in `/gs ui` |
 | `/gs weapons` | Main-hand weapon types to suggest: `dagger`, `sword`, `mace`, `axe`, `fist`, `staff`, `polearm` (several are fine), `any`, or `auto` for your spec's default (daggers for Assassination and Subtlety rogues; axes, maces and fist weapons for Enhancement shamans, one-handers once they can dual wield) |
 | `/gs boe` | Hide or show Bind on Equip dungeon drops (also a checkbox at the top of `/gs ui`). Quest rewards and items in your bags always show |
+| `/gs ignored` | Items you've ignored, with Unignore buttons (also the **Ignored** button in `/gs ui`). Right-click any upgrade to ignore it; `/gs ignore` + Shift-click or a name toggles one from chat |
 | `/gs item` + Shift-click an item, or its name | How that item scores for you, stat by stat, compared with what you're wearing (`/gs item holy might` works too) |
 | `/gs ahead N` | How many levels ahead to look (default 3) |
 | `/gs spec` | Show the talent points GearScout read, for troubleshooting |
 | `/gs verify` | Show where the data came from and how many items were checked |
 
-Hover any item in the game to see how it compares with what you're wearing, and for dungeon drops, how likely it is to drop and from which boss. Dungeon upgrades in `/gs ui` show their drop chance too (vanilla rates; Forever may differ). Shaman totems are scored from their spell bonuses for your spec (for example, Lightning Bolt damage for Elemental). In the `/gs ui` window, click an item for the full breakdown, **Shift-click** to link in chat, **Ctrl-click** to preview on your character, and click the **Role** button to switch roles.
+Hover any item in the game to see how it compares with what you're wearing, and for dungeon drops, how likely it is to drop and from which boss. Dungeon upgrades in `/gs ui` show their drop chance too (vanilla rates; Forever may differ). Shaman totems are scored from their spell bonuses for your spec (for example, Lightning Bolt damage for Elemental). In the `/gs ui` window, click an item for the full breakdown, **Shift-click** to link in chat, **Ctrl-click** to preview on your character, and click the **Role** button to switch roles. **Right-click** an upgrade to ignore it.
 
 ## How it works
 
@@ -56,7 +57,7 @@ GearScout exposes a read-only global, `GearScoutAPI`, so other addons can use it
 |---|---|
 | `GearScoutAPI.version` | `1` |
 | `GearScoutAPI.IsReady()` | `true` once the item index and the first scan are done |
-| `GearScoutAPI.ScoreItem(linkOrID)` | `{ score, slot, equippedScore, delta, pct }` for this character and role, against what it would replace (the weaker ring/trinket; both hands for a two-hander), or `nil` if it isn't usable or can't be scored |
+| `GearScoutAPI.ScoreItem(linkOrID)` | `{ score, slot, equippedScore, delta, pct }` for this character and role, against what it would replace (the weaker ring/trinket; both hands for a two-hander; off-hand weapon DPS counts half), or `nil` if it isn't usable or can't be scored |
 | `GearScoutAPI.GetUpgrades()` | Array of `{ itemID, link, slot, delta, pct, later, sourceText, source = { kind, questID, dungeonName, areaID, npcID } }` from the latest scan, best first. `kind` is `"quest"`, `"dungeon"`, `"bag"` or `"drop"`; `later` is the level needed when it isn't usable yet |
 | `GearScoutAPI.GetDungeonUpgrades()` | Array of `{ dungeonName, areaID, slots, bestPct }`, most slots first |
 | `GearScoutAPI.GetRole()` | `"tank"`, `"melee"`, `"ranged"`, `"caster"` or `"healer"`, and the stat profile key (for example `"WARRIOR_PROT"`) as a second value |

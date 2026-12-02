@@ -144,9 +144,14 @@ local function ScanText(link)
     return out, schools, relic
 end
 
+-- The off hand hits for half damage, and special attacks use the main hand,
+-- so a weapon's DPS is worth half as much in the off hand.
+local OFFHAND_DPS = 0.5
+
 -- How much each stat on an item is worth under the current profile:
 -- returns total, and a list of { short, amount, points }.
-function ns.Breakdown(link)
+-- slot: 17 scores a weapon as an off hand (half its weapon DPS).
+function ns.Breakdown(link, slot)
     local p = ns.profile
     local loc = select(4, C_Item.GetItemInfoInstant(link))
     local amounts = {}
@@ -164,6 +169,7 @@ function ns.Breakdown(link)
     local total, parts = 0, {}
     for short, v in pairs(amounts) do
         local pts = v * (p[short] or 0)
+        if short == "meleeDPS" and slot == 17 then pts = pts * OFFHAND_DPS end
         total = total + pts
         parts[#parts + 1] = { short, v, pts }
     end
@@ -182,10 +188,11 @@ function ns.Breakdown(link)
 end
 
 local scoreCache = {}
-function ns.Score(link)
+function ns.Score(link, slot)
     if not link then return 0 end
-    if not scoreCache[link] then scoreCache[link] = (ns.Breakdown(link)) end
-    return scoreCache[link]
+    local key = slot == 17 and (link .. "#oh") or link
+    if not scoreCache[key] then scoreCache[key] = (ns.Breakdown(link, slot == 17 and 17 or nil)) end
+    return scoreCache[key]
 end
 
 -- Adds where an upgrade comes from to the bottom of an item tooltip.
@@ -198,7 +205,7 @@ function ns.AddSourceToTooltip(tip, src, later)
 end
 
 local function SlotScore(slot)
-    return ns.Score(GetInventoryItemLink("player", slot))
+    return ns.Score(GetInventoryItemLink("player", slot), slot)
 end
 
 ---------------------------------------------------------------------------
@@ -229,6 +236,80 @@ end
 ---------------------------------------------------------------------------
 ns.CanUse = CanUse
 ns.SlotsFor = SlotsFor
+
+---------------------------------------------------------------------------
+-- What an item replaces, and what you'd wear instead
+---------------------------------------------------------------------------
+local function IsTwoHander(link)
+    return link ~= nil and select(4, C_Item.GetItemInfoInstant(link)) == "INVTYPE_2HWEAPON"
+end
+
+-- The two best items in your bags for each hand, to pair with a one-hander or
+-- off hand when you'd be taking off a two-hander: { [16] = {...}, [17] = {...} }
+local function BagHands()
+    local out = { [16] = {}, [17] = {} }
+    if not C_Container then return out end
+    local lvl = UnitLevel("player")
+    for bag = 0, 4 do
+        for s = 1, C_Container.GetContainerNumSlots(bag) do
+            local l = C_Container.GetContainerItemLink(bag, s)
+            if l then
+                local _, _, _, _, minLevel, _, _, _, loc, _, _, classID, subclassID = C_Item.GetItemInfo(l)
+                if loc and loc ~= "INVTYPE_2HWEAPON" and (minLevel or 0) <= lvl
+                   and CanUse(minLevel, loc, classID, subclassID, true) then
+                    local id = C_Item.GetItemInfoInstant(l)
+                    for _, hand in ipairs(SlotsFor(loc, ns.classRules, ns.roleRules, classID, subclassID) or {}) do
+                        local list = out[hand]
+                        if list then
+                            list[#list + 1] = { link = l, id = id, score = ns.Score(l, hand) }
+                            table.sort(list, function(a, b) return a.score > b.score end)
+                            list[3] = nil
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
+
+local function PickPair(bagHands, hand, skipID)
+    for _, e in ipairs(bagHands[hand] or {}) do
+        if e.id ~= skipID and e.score > 0 then return e end
+    end
+end
+
+-- Compares an item with what it would replace. Returns:
+--   slot, new (the item's score, plus the bag item it pairs with), cur (what you lose),
+--   against = { {link, slot}, ... } (what comes off), pair = { link, slot } or nil
+-- A two-hander replaces both hands. Swapping a two-hander for a one-hander or off hand
+-- frees the other hand too, so the best fitting item in your bags fills it.
+local function Replacement(link, loc, slots, id, bagHands)
+    local mh, oh = GetInventoryItemLink("player", 16), GetInventoryItemLink("player", 17)
+    if loc == "INVTYPE_2HWEAPON" then
+        return { slot = 16, new = ns.Score(link, 16), cur = ns.Score(mh, 16) + ns.Score(oh, 17),
+                 against = { { mh, 16 }, { oh, 17 } } }
+    end
+    local wearing2H = IsTwoHander(mh)
+    local best
+    for _, s in ipairs(slots) do
+        local opt
+        if wearing2H and (s == 16 or s == 17) then
+            local other = s == 16 and 17 or 16
+            bagHands = bagHands or BagHands()
+            local pair = PickPair(bagHands, other, id)
+            opt = { slot = s, new = ns.Score(link, s) + (pair and pair.score or 0),
+                    cur = ns.Score(mh, 16), against = { { mh, 16 } },
+                    pair = pair and { pair.link, other } }
+        else
+            local l = GetInventoryItemLink("player", s)
+            opt = { slot = s, new = ns.Score(link, s), cur = ns.Score(l, s), against = { { l, s } } }
+        end
+        if not best or (opt.new - opt.cur) > (best.new - best.cur) then best = opt end
+    end
+    return best
+end
+ns.Replacement = Replacement
 
 local function AddCandidate(list, id, src, link)
     if id then list[#list + 1] = { id = id, src = src, link = link } end
@@ -317,6 +398,7 @@ end
 local function Evaluate(candidates)
     wipe(scoreCache)
     local lvl = UnitLevel("player")
+    local bagHands = BagHands()
     local equippedIDs, best = {}, {}
     for slot = 1, 18 do
         local id = GetInventoryItemID("player", slot)
@@ -330,20 +412,13 @@ local function Evaluate(candidates)
         -- Quest rewards and items already in your bags always count.
         local skipBoE = GearScoutDB.hideBoE and bindType == BIND_ON_EQUIP
             and (c.kind == "dungeon" or c.kind == "drop")
-        if name and not skipBoE and not equippedIDs[c.id] and CanUse(minLevel, loc, classID, subclassID)
+        if name and not skipBoE and not equippedIDs[c.id] and not ns.IsIgnored(c.id) and CanUse(minLevel, loc, classID, subclassID)
            and SlotsFor(loc, ns.classRules, ns.roleRules, classID, subclassID) then
             link = c.link or link
             local slots = SlotsFor(loc, ns.classRules, ns.roleRules, classID, subclassID)
-            local slot, cur
-            if loc == "INVTYPE_2HWEAPON" then
-                slot, cur = 16, SlotScore(16) + SlotScore(17) -- a two-hander replaces both hands
-            else
-                for _, s in ipairs(slots) do -- compare against the weaker ring/trinket/hand
-                    local sc = SlotScore(s)
-                    if cur == nil or sc < cur then cur, slot = sc, s end
-                end
-            end
-            local gain = ns.Score(link) - cur
+            local rep = Replacement(link, loc, slots, c.id, bagHands)
+            local slot, cur = rep.slot, rep.cur
+            local gain = rep.new - cur
             if gain > 0.5 then
                 local prev = best[c.id]
                 local readyAt = math.max(minLevel or 0, c.ready or 0)
@@ -643,28 +718,22 @@ function ns.Compare(link)
     for sl = 1, 18 do
         if GetInventoryItemID("player", sl) == id then r.equipped = true end
     end
-    r.score = ns.Score(itemLink)
+    r.ignored = ns.IsIgnored(id)
     -- What it replaces: both hands for a two-hander, else the weaker ring/trinket/hand
-    if loc == "INVTYPE_2HWEAPON" then
-        r.against = { GetInventoryItemLink("player", 16), GetInventoryItemLink("player", 17) }
-        r.slot = 16
-    else
-        local best, bestScore
-        for _, sl in ipairs(slots) do
-            local l = GetInventoryItemLink("player", sl)
-            local sc = ns.Score(l)
-            if bestScore == nil or sc < bestScore then best, bestScore, r.slot = l, sc, sl end
-        end
-        r.against = { best }
+    local rep = Replacement(itemLink, loc, slots, id)
+    r.slot, r.cur = rep.slot, rep.cur
+    r.score = ns.Score(itemLink, r.slot)
+    r.gain = rep.new - rep.cur
+    r.pair = rep.pair and rep.pair[1]
+    r.against, r.againstSlots = {}, {}
+    for _, a in ipairs(rep.against) do
+        if a[1] then r.against[#r.against + 1] = a[1]; r.againstSlots[#r.againstSlots + 1] = a[2] end
     end
-    r.cur = 0
-    for _, l in pairs(r.against) do r.cur = r.cur + ns.Score(l) end
-    r.gain = r.score - r.cur
     -- Stat-by-stat differences
     local diff = {}
-    local function Add(l, sign)
+    local function Add(l, sign, sl)
         if not l then return end
-        local _, parts = ns.Breakdown(l)
+        local _, parts = ns.Breakdown(l, sl)
         for _, part in ipairs(parts) do
             local k = PartKey(part)
             local d = diff[k] or { name = PartName(part), amount = 0, pts = 0 }
@@ -673,8 +742,9 @@ function ns.Compare(link)
             diff[k] = d
         end
     end
-    Add(itemLink, 1)
-    for _, l in pairs(r.against) do Add(l, -1) end
+    Add(itemLink, 1, r.slot)
+    if rep.pair then Add(rep.pair[1], 1, rep.pair[2]) end
+    for _, a in ipairs(rep.against) do Add(a[1], -1, a[2]) end
     r.diffs = {}
     for _, d in pairs(diff) do
         if math.abs(d.amount) > 0.001 then r.diffs[#r.diffs + 1] = d end
@@ -705,6 +775,7 @@ function ns.AddScoreToTooltip(tip, link)
         return
     end
     local vs = r.against[1] and (" vs " .. r.against[1] .. (r.against[2] and " + off hand" or "")) or " vs empty slot"
+    if r.pair then vs = vs .. " (with " .. r.pair .. " from your bags)" end
     local color = r.gain > 0.05 and "|cff00ff00" or (r.gain < -0.05 and "|cffff5555" or "|cffcccccc")
     tip:AddLine(("GearScout (%s): %s%+.1f|r%s"):format(label, color, r.gain, vs), 0.2, 1, 0.6, true)
     for i = 1, math.min(#r.diffs, 5) do
@@ -713,6 +784,7 @@ function ns.AddScoreToTooltip(tip, link)
         tip:AddDoubleLine("   " .. d.name .. " " .. Fmt(d.amount), ("%+.1f"):format(d.pts), 0.85, 0.85, 0.85, c[1], c[2], c[3])
     end
     if r.later then tip:AddLine("   Usable at level " .. r.later, 1, 0.82, 0) end
+    if r.ignored then tip:AddLine("   Ignored: won't be suggested. /gs ignored to manage", 0.6, 0.6, 0.6, true) end
     local chance, npc = ns.DropChance((C_Item.GetItemInfoInstant(link)))
     if chance then
         tip:AddLine(("   Drop chance: %s from %s |cff808080(vanilla rate)|r")
@@ -746,9 +818,12 @@ local function ExplainItem(link)
     item:ContinueOnItemLoad(function()
         local _, itemLink, _, _, minLevel, _, _, _, loc, _, _, classID, subclassID = C_Item.GetItemInfo(link)
         itemLink = itemLink or link
-        local function Show(l, title)
-            local total, parts = ns.Breakdown(l)
-            Print(("%s %s: |cffffffff%.1f|r"):format(title, l, total))
+        local function Show(l, title, sl)
+            local total, parts = ns.Breakdown(l, sl)
+            local halfDPS = false
+            for _, part in ipairs(parts) do if sl == 17 and part[1] == "meleeDPS" then halfDPS = true end end
+            Print(("%s %s: |cffffffff%.1f|r%s"):format(title, l, total,
+                halfDPS and " |cff808080(off hand: weapon DPS counts half)|r" or ""))
             for _, part in ipairs(parts) do
                 local short, amount, pts = part[1], part[2], part[3]
                 local name = short == "school" and (part[4] .. " spell damage")
@@ -759,31 +834,39 @@ local function ExplainItem(link)
             return total
         end
         Print("Scoring as " .. (ns.profile.label or "?") .. ". Change with /gs role.")
-        local score = Show(itemLink, "Item")
         local slots = SlotsFor(loc, ns.classRules, ns.roleRules, classID, subclassID)
         if not slots and SlotsFor(loc, ns.classRules, ns.roleRules) then
+            Show(itemLink, "Item")
             Print("|cffff5555Not a main-hand type you use: " .. ns.MainHandLabel() .. ". Change with /gs weapons.|r")
             return
         end
         if not slots then
+            Show(itemLink, "Item")
             Print("|cffff5555Your class or role can't use this in any slot.|r")
             return
         end
         if not CanUse(minLevel, loc, classID, subclassID) then
             Print("|cffffd100Note: you can't use this yet (class rules or level).|r")
         end
+        if ns.IsIgnored(C_Item.GetItemInfoInstant(itemLink)) then
+            Print("|cff808080You're ignoring this item, so it won't be suggested. /gs ignored to manage.|r")
+        end
         -- Compare with what it would replace (the weaker ring/trinket; both hands for a two-hander)
-        local slot, cur, curLink = slots[1], nil, nil
-        for _, sl in ipairs(slots) do
-            local l = GetInventoryItemLink("player", sl)
-            local sc = ns.Score(l)
-            if cur == nil or sc < cur then cur, slot, curLink = sc, sl, l end
+        local rep = Replacement(itemLink, loc, slots, (C_Item.GetItemInfoInstant(itemLink)))
+        local new = Show(itemLink, "Item", rep.slot)
+        if rep.pair then new = new + Show(rep.pair[1], "Plus, from your bags,", rep.pair[2]) end
+        local cur, wearing = 0, 0
+        for _, a in ipairs(rep.against) do
+            if a[1] then
+                cur = cur + Show(a[1], "Wearing (" .. (ns.SLOT_NAME[a[2]] or "?") .. ")", a[2])
+                wearing = wearing + 1
+            end
         end
-        if loc == "INVTYPE_2HWEAPON" then
-            cur = ns.Score(GetInventoryItemLink("player", 16)) + ns.Score(GetInventoryItemLink("player", 17))
+        if wearing == 0 then Print("Wearing: nothing in that slot") end
+        if rep.pair or #rep.against > 1 then
+            Print(("Total: |cffffffff%.1f|r vs |cffffffff%.1f|r"):format(new, cur))
         end
-        if curLink then Show(curLink, "Wearing") else Print("Wearing: nothing in that slot") end
-        local gain = score - (cur or 0)
+        local gain = new - cur
         Print(("Change: %s%+.1f|r"):format(gain >= 0 and "|cff00ff00" or "|cffff5555", gain))
     end)
 end
@@ -821,6 +904,15 @@ end
 
 SlashCmdList.GEARSCOUT = function(msg)
     msg = msg or ""
+    -- /gs ignore <item>: ignore it (or stop ignoring it)
+    local ignoreArg = msg:match("^%s*[Ii][Gg][Nn][Oo][Rr][Ee]%s+(.+)$")
+    if ignoreArg then
+        Setup()
+        local link = FindItem(ignoreArg)
+        if link then ns.ToggleIgnore(link)
+        else Print("Couldn't find that item. Try /gs ignore, then Shift-click the item into the chat box.") end
+        return
+    end
     local itemArg = msg:match("^%s*[Ii][Tt][Ee][Mm]%s+(.+)$")
         or (msg:find("|Hitem:", 1, true) and msg) or msg:match("^%s*(%[.+%])%s*$")
     if itemArg then
@@ -876,6 +968,8 @@ SlashCmdList.GEARSCOUT = function(msg)
         end
         Setup()
         Print("Main-hand upgrades: " .. ns.MainHandLabel() .. ". Change with /gs weapons dagger sword | any | auto")
+    elseif cmd == "ignored" or cmd == "ignore" then
+        ns.ToggleIgnored()
     elseif cmd == "boe" then
         ns.SetHideBoE(not GearScoutDB.hideBoE)
     elseif cmd == "spec" then
@@ -892,6 +986,6 @@ SlashCmdList.GEARSCOUT = function(msg)
             Print("Scoring as: " .. ns.RoleLabel())
         end)
     else
-        Print("/gs — top 2 upgrades | /gs ui — browse every slot | /gs role — show or set your role | /gs ahead N — look N levels ahead | /gs item [name or Shift-click] — how an item scores | /gs tooltip — comparison on item tooltips on/off | /gs boe — hide/show Bind on Equip drops | /gs pvp — PvP weights on/off | /gs stats [agi > crit > ...] — show or set your stat order | /gs weapons [dagger ...] — main-hand types | /gs minimap — show/hide the minimap button | /gs spec — talent check | /gs verify — data check  (/gearup works too)")
+        Print("/gs — top 2 upgrades | /gs ui — browse every slot | /gs role — show or set your role | /gs ahead N — look N levels ahead | /gs item [name or Shift-click] — how an item scores | /gs tooltip — comparison on item tooltips on/off | /gs boe — hide/show Bind on Equip drops | /gs ignored — items you've ignored (right-click an upgrade to ignore it) | /gs ignore [item] — ignore or un-ignore an item | /gs pvp — PvP weights on/off | /gs stats [agi > crit > ...] — show or set your stat order | /gs weapons [dagger ...] — main-hand types | /gs minimap — show/hide the minimap button | /gs spec — talent check | /gs verify — data check  (/gearup works too)")
     end
 end

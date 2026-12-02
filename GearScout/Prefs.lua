@@ -188,3 +188,49 @@ function ns.StatRanking(p)
     table.sort(list, function(a, b) return a[2] > b[2] end)
     return list
 end
+
+---------------------------------------------------------------------------
+-- Ignored items (per character): right-click an upgrade, /gs ignore, /gs ignored
+---------------------------------------------------------------------------
+-- GearScoutDB.ignored[character][itemID] = item link (for showing it in the list)
+local function Ignored()
+    local all = DB("ignored")
+    local key = CharKey()
+    all[key] = all[key] or {}
+    return all[key]
+end
+
+function ns.IsIgnored(id)
+    if not id or not GearScoutDB then return false end
+    local all = GearScoutDB.ignored
+    local mine = all and all[CharKey()]
+    return mine ~= nil and mine[id] ~= nil
+end
+
+function ns.SetIgnored(id, on, link)
+    if not id then return end
+    Ignored()[id] = on and (link or true) or nil
+    if ns.OnIgnoredChanged then pcall(ns.OnIgnoredChanged) end
+end
+
+function ns.ClearIgnored()
+    wipe(Ignored())
+    if ns.OnIgnoredChanged then pcall(ns.OnIgnoredChanged) end
+end
+
+-- { { id = 1234, link = "|c...|r" or nil }, ... } sorted by item name
+function ns.IgnoredList()
+    local out = {}
+    for id, link in pairs(Ignored()) do
+        local l = type(link) == "string" and link or select(2, C_Item.GetItemInfo(id))
+        out[#out + 1] = { id = id, link = l, name = (l and l:match("%[(.-)%]")) or ("item " .. id) }
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
+end
+
+function ns.IgnoredCount()
+    local n = 0
+    for _ in pairs(Ignored()) do n = n + 1 end
+    return n
+end
