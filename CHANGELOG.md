@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.1
+- **Crit, Hit, Dodge, Parry and other % stats were counted far too high.** The item data reports them as ratings (1% crit shows up as 14), but GearScout scores them per 1%, so "+1% crit" counted as 14%. Items with these stats, like Illusionary Rod, looked like huge upgrades. GearScout now uses the % shown on the tooltip, or converts the rating when there isn't one
+
 ## 1.5.0
 - **Ignore items:** right-click any upgrade in `/gs` or `/gs ui` and choose "Ignore this item" so it's never suggested again on that character. `/gs ignored` (or the new **Ignored** button in `/gs ui`) lists what you've ignored, with an Unignore button for each and "Unignore all". `/gs ignore` + Shift-click (or the item's name) toggles one from chat. Ignored items say so on their tooltip
 - **Two-hander vs. main hand + off hand fixed:** an off-hand weapon's DPS now counts half (the off hand hits for half damage, and special attacks use the main hand), so dual wielding no longer looks far better than a two-hander

@@ -148,6 +148,10 @@ end
 -- so a weapon's DPS is worth half as much in the off hand.
 local OFFHAND_DPS = 0.5
 
+-- Rating points per 1% (level 60 values; Forever's item data stores 1% crit as 14).
+-- Only used when an item's tooltip doesn't show the % itself.
+local RATING_PER_PCT = { hit = 10, crit = 14, exp = 10, haste = 10, dodge = 12, parry = 20, block = 5 }
+
 -- How much each stat on an item is worth under the current profile:
 -- returns total, and a list of { short, amount, points }.
 -- slot: 17 scores a weapon as an off hand (half its weapon DPS).
@@ -165,6 +169,15 @@ function ns.Breakdown(link, slot)
     local text, schools, relic = ScanText(link)
     for short, v in pairs(text) do
         if amounts[short] == nil then amounts[short] = v end
+    end
+    -- Percent stats: the item data reports ratings (Forever gives 14 for "1% crit"),
+    -- but weights are per 1%. Use the tooltip's own % when it has one, else convert.
+    for short, perPct in pairs(RATING_PER_PCT) do
+        if text[short] then
+            amounts[short] = text[short]
+        elseif amounts[short] then
+            amounts[short] = amounts[short] / perPct
+        end
     end
     local total, parts = 0, {}
     for short, v in pairs(amounts) do
