@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+- **Choose your gear sources:** type `/gs sources` (or click the new **Sources** button in `/gs ui`) for a window of checkboxes. Untick **Quest rewards** or **Dungeon drops** to leave out a whole kind of source, or untick single dungeons to hide everything from them (their drops and the quests given inside them). **All** and **None** buttons tick or untick every dungeon at once, and each dungeon shows its level range
+- The **Bind on Equip drops** box is in the same window, and stays in step with "Hide BoE drops" in `/gs ui` and `/gs boe`
+- Saved per character. Items already in your bags always show
+- GearScout now has a page in Esc > Options > AddOns, with buttons for gear sources and ignored items
+
 ## 1.5.1
 - **Crit, Hit, Dodge, Parry and other % stats were counted far too high.** The item data reports them as ratings (1% crit shows up as 14), but GearScout scores them per 1%, so "+1% crit" counted as 14%. Items with these stats, like Illusionary Rod, looked like huge upgrades. GearScout now uses the % shown on the tooltip, or converts the rating when there isn't one
 

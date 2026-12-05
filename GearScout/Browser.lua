@@ -128,7 +128,9 @@ content:SetSize(WIDTH - 40, #SLOTS * ROW_H)
 scroll:SetScrollChild(content)
 
 local status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-status:SetPoint("BOTTOMLEFT", 14, 16)
+status:SetPoint("BOTTOMLEFT", 14, 12)
+status:SetWidth(WIDTH - 560) -- leave room for the buttons on the right; wraps to two lines
+status:SetJustifyH("LEFT")
 
 local rescan = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
 rescan:SetSize(90, 22)
@@ -157,6 +159,26 @@ ignoredBtn:SetScript("OnLeave", GameTooltip_Hide)
 function ns.UpdateIgnoredButton()
     local n = ns.IgnoredCount and ns.IgnoredCount() or 0
     ignoredBtn:SetText(n > 0 and ("Ignored (%d)"):format(n) or "Ignored")
+end
+
+-- Gear sources: quests, dungeon drops, each dungeon (same as /gs sources)
+local sourcesBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+sourcesBtn:SetSize(110, 22)
+sourcesBtn:SetPoint("RIGHT", ignoredBtn, "LEFT", -6, 0)
+sourcesBtn:SetText("Sources")
+sourcesBtn:SetScript("OnClick", function() ns.ToggleSources() end)
+sourcesBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine("Gear sources")
+    GameTooltip:AddLine("Checkboxes for where upgrades can come from: quest rewards, dungeon drops, and each dungeon on its own. Same as /gs sources.", 1, 1, 1, true)
+    local summary = ns.SourcesSummary and ns.SourcesSummary()
+    if summary then GameTooltip:AddLine(summary, 1, 0.82, 0, true) end
+    GameTooltip:Show()
+end)
+sourcesBtn:SetScript("OnLeave", GameTooltip_Hide)
+function ns.UpdateSourcesButton()
+    local hiding = ns.SourcesSummary and ns.SourcesSummary()
+    sourcesBtn:SetText(hiding and "Sources |cffffd100*|r" or "Sources")
 end
 
 ---------------------------------------------------------------------------
@@ -449,6 +471,7 @@ function ns.RefreshBrowser()
     hideBoE:SetChecked(GearScoutDB.hideBoE == true)
     pvp:SetChecked(ns.IsPvP())
     ns.UpdateIgnoredButton()
+    ns.UpdateSourcesButton()
     status:SetText("Checking your gear...")
     ns.Scan(OnScan)
 end

@@ -425,7 +425,8 @@ local function Evaluate(candidates)
         -- Quest rewards and items already in your bags always count.
         local skipBoE = GearScoutDB.hideBoE and bindType == BIND_ON_EQUIP
             and (c.kind == "dungeon" or c.kind == "drop")
-        if name and not skipBoE and not equippedIDs[c.id] and not ns.IsIgnored(c.id) and CanUse(minLevel, loc, classID, subclassID)
+        if name and not skipBoE and not equippedIDs[c.id] and not ns.IsIgnored(c.id) and ns.SourceAllowed(c)
+           and CanUse(minLevel, loc, classID, subclassID)
            and SlotsFor(loc, ns.classRules, ns.roleRules, classID, subclassID) then
             link = c.link or link
             local slots = SlotsFor(loc, ns.classRules, ns.roleRules, classID, subclassID)
@@ -688,6 +689,7 @@ function ns.SetHideBoE(on)
     GearScoutDB.hideBoE = on and true or false
     Print(GearScoutDB.hideBoE and "Bind on Equip drops are now hidden. Quest rewards and items in your bags still show."
         or "Bind on Equip drops are shown again.")
+    if ns.OnBoEChanged then pcall(ns.OnBoEChanged) end
     RefreshAll()
 end
 
@@ -983,6 +985,8 @@ SlashCmdList.GEARSCOUT = function(msg)
         Print("Main-hand upgrades: " .. ns.MainHandLabel() .. ". Change with /gs weapons dagger sword | any | auto")
     elseif cmd == "ignored" or cmd == "ignore" then
         ns.ToggleIgnored()
+    elseif cmd == "sources" or cmd == "source" or cmd == "options" or cmd == "config" or cmd == "settings" then
+        ns.ToggleSources()
     elseif cmd == "boe" then
         ns.SetHideBoE(not GearScoutDB.hideBoE)
     elseif cmd == "spec" then
@@ -999,6 +1003,6 @@ SlashCmdList.GEARSCOUT = function(msg)
             Print("Scoring as: " .. ns.RoleLabel())
         end)
     else
-        Print("/gs — top 2 upgrades | /gs ui — browse every slot | /gs role — show or set your role | /gs ahead N — look N levels ahead | /gs item [name or Shift-click] — how an item scores | /gs tooltip — comparison on item tooltips on/off | /gs boe — hide/show Bind on Equip drops | /gs ignored — items you've ignored (right-click an upgrade to ignore it) | /gs ignore [item] — ignore or un-ignore an item | /gs pvp — PvP weights on/off | /gs stats [agi > crit > ...] — show or set your stat order | /gs weapons [dagger ...] — main-hand types | /gs minimap — show/hide the minimap button | /gs spec — talent check | /gs verify — data check  (/gearup works too)")
+        Print("/gs — top 2 upgrades | /gs ui — browse every slot | /gs role — show or set your role | /gs ahead N — look N levels ahead | /gs item [name or Shift-click] — how an item scores | /gs tooltip — comparison on item tooltips on/off | /gs sources — choose sources: quests, dungeon drops, each dungeon (checkboxes) | /gs boe — hide/show Bind on Equip drops | /gs ignored — items you've ignored (right-click an upgrade to ignore it) | /gs ignore [item] — ignore or un-ignore an item | /gs pvp — PvP weights on/off | /gs stats [agi > crit > ...] — show or set your stat order | /gs weapons [dagger ...] — main-hand types | /gs minimap — show/hide the minimap button | /gs spec — talent check | /gs verify — data check  (/gearup works too)")
     end
 end

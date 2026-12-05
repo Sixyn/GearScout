@@ -30,6 +30,7 @@ Every command also works as `/gearup` (handy if another addon, such as GearScore
 | `/gs stats` | Show the stat priority GearScout is using. `/gs stats agi > crit > hit > ap` sets your own order (best first); `/gs stats reset` goes back to your spec's |
 | `/gs pvp` | PvP stat weights on or off (less Hit and Expertise, more Crit and Stamina). Also a checkbox in `/gs ui` |
 | `/gs weapons` | Main-hand weapon types to suggest: `dagger`, `sword`, `mace`, `axe`, `fist`, `staff`, `polearm` (several are fine), `any`, or `auto` for your spec's default (daggers for Assassination and Subtlety rogues; axes, maces and fist weapons for Enhancement shamans, one-handers once they can dual wield) |
+| `/gs sources` | Checkboxes for where upgrades can come from: quest rewards, dungeon drops, Bind on Equip drops, and each dungeon on its own (untick one to hide its drops and its quests). Also the **Sources** button in `/gs ui`, and Esc > Options > AddOns > GearScout. Saved per character |
 | `/gs boe` | Hide or show Bind on Equip dungeon drops (also a checkbox at the top of `/gs ui`). Quest rewards and items in your bags always show |
 | `/gs ignored` | Items you've ignored, with Unignore buttons (also the **Ignored** button in `/gs ui`). Right-click any upgrade to ignore it; `/gs ignore` + Shift-click or a name toggles one from chat |
 | `/gs item` + Shift-click an item, or its name | How that item scores for you, stat by stat, compared with what you're wearing (`/gs item holy might` works too) |

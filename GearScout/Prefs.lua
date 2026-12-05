@@ -234,3 +234,82 @@ function ns.IgnoredCount()
     for _ in pairs(Ignored()) do n = n + 1 end
     return n
 end
+
+---------------------------------------------------------------------------
+-- Gear sources (per character): /gs sources, or the Sources button in /gs ui
+---------------------------------------------------------------------------
+-- GearScoutDB.sources[character] = { noQuests = true?, noDungeons = true?, hidden = { [dungeon name] = true } }
+local function Sources()
+    local all = DB("sources")
+    local key = CharKey()
+    all[key] = all[key] or {}
+    all[key].hidden = all[key].hidden or {}
+    return all[key]
+end
+
+local function SourcesChanged()
+    if ns.OnSourcesChanged then pcall(ns.OnSourcesChanged) end
+end
+
+function ns.ShowsQuests() return not Sources().noQuests end
+function ns.ShowsDungeons() return not Sources().noDungeons end
+function ns.IsDungeonHidden(name) return name ~= nil and Sources().hidden[name] == true end
+
+function ns.SetShowsQuests(on) Sources().noQuests = (not on) or nil; SourcesChanged() end
+function ns.SetShowsDungeons(on) Sources().noDungeons = (not on) or nil; SourcesChanged() end
+function ns.SetDungeonHidden(name, hidden)
+    if not name then return end
+    Sources().hidden[name] = hidden and true or nil
+    SourcesChanged()
+end
+-- names: list of dungeon names to set all at once (Check all / Uncheck all)
+function ns.SetDungeonsHidden(names, hidden)
+    local h = Sources().hidden
+    for _, name in ipairs(names) do h[name] = hidden and true or nil end
+    SourcesChanged()
+end
+
+function ns.HiddenDungeonNames()
+    local out = {}
+    for name in pairs(Sources().hidden) do out[#out + 1] = name end
+    return out
+end
+
+function ns.HiddenDungeonCount()
+    local n = 0
+    for _ in pairs(Sources().hidden) do n = n + 1 end
+    return n
+end
+
+-- The dungeon a candidate belongs to: its drops, or a quest given inside it
+function ns.CandidateDungeon(c)
+    if c.kind == "dungeon" or c.kind == "drop" then return c.place end
+    if c.kind == "quest" and c.areaID and ns.dungeonAreas then return ns.dungeonAreas[c.areaID] end
+end
+
+-- Is this candidate from a source the player wants to see? Items in your bags always count.
+--   Quest rewards off: every quest (including ones in your log and quests inside dungeons)
+--   Dungeon drops off: every dungeon drop (quests inside dungeons still follow the quest box)
+--   A dungeon unchecked: its drops and the quests inside it
+function ns.SourceAllowed(c)
+    if c.kind == "bag" then return true end
+    local S = Sources()
+    if c.kind == "quest" and S.noQuests then return false end
+    if (c.kind == "dungeon" or c.kind == "drop") and S.noDungeons then return false end
+    local dn = ns.CandidateDungeon(c)
+    if dn and S.hidden[dn] then return false end
+    return true
+end
+
+-- Short summary for the Sources button and /gs sources
+function ns.SourcesSummary()
+    local S = Sources()
+    local off = {}
+    if S.noQuests then off[#off + 1] = "quests" end
+    if S.noDungeons then off[#off + 1] = "dungeon drops"
+    else
+        local n = ns.HiddenDungeonCount()
+        if n > 0 then off[#off + 1] = ("%d dungeon%s"):format(n, n == 1 and "" or "s") end
+    end
+    return #off > 0 and ("Hiding " .. table.concat(off, ", ")) or nil
+end
