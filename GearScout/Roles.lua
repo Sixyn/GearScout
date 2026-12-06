@@ -14,8 +14,9 @@ ns.CLASS_RULES = {
                 weapons = Set{0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18} },
     PALADIN = { armor = Set{1, 2, 3}, plateAt = 40, shield = true, relic = 7,
                 weapons = Set{0, 1, 4, 5, 6, 7, 8} },
+    -- No thrown (16): a hunter can equip one, but Auto Shot and their shots need a bow, gun or crossbow
     HUNTER  = { armor = Set{1, 2}, mailAt = 40, dual = true,
-                weapons = Set{0, 1, 2, 3, 6, 7, 8, 10, 13, 15, 16, 18} },
+                weapons = Set{0, 1, 2, 3, 6, 7, 8, 10, 13, 15, 18} },
     ROGUE   = { armor = Set{1, 2}, dual = true,
                 weapons = Set{2, 3, 4, 7, 13, 15, 16, 18} },
     PRIEST  = { armor = Set{1}, weapons = Set{4, 10, 15, 19} },

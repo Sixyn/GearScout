@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.1
+- **Hunters no longer get throwing weapons suggested** (like Houndmaster Boomerang). Hunters can equip them, but Auto Shot, Aimed Shot and the other shots need a bow, gun or crossbow, so a thrown weapon would cost you your ranged attacks
+
 ## 1.6.0
 - **Choose your gear sources:** type `/gs sources` (or click the new **Sources** button in `/gs ui`) for a window of checkboxes. Untick **Quest rewards** or **Dungeon drops** to leave out a whole kind of source, or untick single dungeons to hide everything from them (their drops and the quests given inside them). **All** and **None** buttons tick or untick every dungeon at once, and each dungeon shows its level range
 - The **Bind on Equip drops** box is in the same window, and stays in step with "Hide BoE drops" in `/gs ui` and `/gs boe`
