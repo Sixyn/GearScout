@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+- **Loot from all nine new Forever dungeons:** the built-in data now comes from QuestieDB 1.1.15 (was 1.1.5). New: **The Drowned City, Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold and The Shaper's Terrace**, plus more drops for **City of Dalaran**. 75 more dungeon items in all. (If you have Questie installed, GearScout already reads its newer data, so nothing changes for you)
+- Horde characters no longer get **Hall of Thanes** drops suggested. Its entrance is inside Ironforge, so it's skipped the same way the Stockade (inside Stormwind) already is
+- The new raids (Barrow Deeps, Hyjal Summit) aren't included: Questie has no loot data for them yet
+
 ## 1.6.1
 - **Hunters no longer get throwing weapons suggested** (like Houndmaster Boomerang). Hunters can equip them, but Auto Shot, Aimed Shot and the other shots need a bow, gun or crossbow, so a thrown weapon would cost you your ranged attacks
 

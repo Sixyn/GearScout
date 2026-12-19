@@ -332,7 +332,7 @@ end
 -- levels above you, and not so far below that it can't beat what you wear.
 -- Dungeons inside the other faction's capital city, which you can't realistically run.
 local ENEMY_CITY_DUNGEON = {
-    Horde = { ["The Stockade"] = true },
+    Horde = { ["The Stockade"] = true, ["The Hall of Thanes"] = true },
     Alliance = { ["Ragefire Chasm"] = true },
 }
 
