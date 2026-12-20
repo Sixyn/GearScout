@@ -149,10 +149,16 @@ function ns.BuildIndex(onProgress, onDone)
                         if dn then
                             ns.dungeonAreas[canon[npcZone]] = dn
                             local lvl = Npc.Get(npc, "maxLevel") or Npc.Get(npc, "minLevel") or 0
+                            local ready = lvl - 3 -- bosses run ~3 levels above the group
+                            if lvl <= 0 then
+                                -- New Forever bosses have no level in Questie: go by the item
+                                ready = math.max((Item.Get(id, "itemLevel") or 0) - 3,
+                                                 Item.Get(id, "requiredLevel") or 0)
+                            end
                             out[#out + 1] = {
                                 id = id, kind = "dungeon",
                                 src = dn .. " (" .. (Npc.Get(npc, "name") or "?") .. ")",
-                                ready = lvl - 3, -- bosses run ~3 levels above the group
+                                ready = ready,
                                 place = dn, areaID = canon[npcZone], npcID = npc,
                             }
                             break

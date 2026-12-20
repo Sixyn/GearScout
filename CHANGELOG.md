@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.7.1
+- **Drops from the new Forever dungeons now actually show up.** Questie doesn't know the level of the new bosses yet, so GearScout treated their loot as level -3 gear and threw it all out. When a boss's level is missing, GearScout now goes by the item instead (its item level minus 3, but never below its required level). This fixes Krol'dok Stronghold, The Drowned City, Alcaz Prison, Blackmaw Hold, The Shaper's Terrace, City of Dalaran and the other new dungeons, with or without Questie installed
+
 ## 1.7.0
 - **Loot from all nine new Forever dungeons:** the built-in data now comes from QuestieDB 1.1.15 (was 1.1.5). New: **The Drowned City, Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold and The Shaper's Terrace**, plus more drops for **City of Dalaran**. 75 more dungeon items in all. (If you have Questie installed, GearScout already reads its newer data, so nothing changes for you)
 - Horde characters no longer get **Hall of Thanes** drops suggested. Its entrance is inside Ironforge, so it's skipped the same way the Stockade (inside Stormwind) already is

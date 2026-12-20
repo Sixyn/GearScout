@@ -47,8 +47,12 @@ for _, id in ipairs(Item.GetAllIds()) do
         local dn = dungeons[npcZone]
         if dn then
           local lvl = Npc.Get(npc, "maxLevel") or Npc.Get(npc, "minLevel") or 0
+          local ready = lvl - 3
+          if lvl <= 0 then -- new Forever bosses have no level in Questie: go by the item
+            ready = math.max((Item.Get(id, "itemLevel") or 0) - 3, Item.Get(id, "requiredLevel") or 0)
+          end
           local d = OUT.d
-          d[#d+1] = id; d[#d+1] = lvl - 3; d[#d+1] = S(dn .. " (" .. (Npc.Get(npc, "name") or "?") .. ")")
+          d[#d+1] = id; d[#d+1] = ready; d[#d+1] = S(dn .. " (" .. (Npc.Get(npc, "name") or "?") .. ")")
           d[#d+1] = canon[npcZone]
           d[#d+1] = npc
           nd = nd + 1
