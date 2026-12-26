@@ -68,7 +68,7 @@ ns.PROFILES = {
     WARRIOR_FURY = P{ label = "Fury Warrior", str = 1, agi = 0.65, sta = 0.4, spi = 0.15, ap = 0.5, armor = 0.004,
         hit = 12, crit = 14, exp = 9, haste = 10, meleeDPS = 7, rangedDPS = 0.3 },
     WARRIOR_PROT = P{ label = "Protection Warrior", sta = 1, armor = 0.03, agi = 0.6, str = 0.5, ap = 0.2, spi = 0.1,
-        def = 0.7, dodge = 3.5, parry = 3.5, block = 1.5, blockv = 0.1, hit = 4, exp = 3.5, crit = 3, haste = 3,
+        def = 0.7, dodge = 3.5, parry = 3.5, block = 1.5, blockv = 0.3, hit = 4, exp = 3.5, crit = 3, haste = 3,
         meleeDPS = 3, rangedDPS = 0.2 },
     -- Paladin
     PALADIN_HOLY = P{ label = "Holy Paladin", int = 1, heal = 0.9, sp = 0.9, mp5 = 2, spi = 0.5, crit = 6, sta = 0.35,

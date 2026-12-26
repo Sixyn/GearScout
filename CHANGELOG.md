@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.7.2
+- **Protection Warriors: block value counts for more.** 1 block value is now worth 0.3 points (was 0.1), since it takes damage off every hit you block and adds up when tanking several mobs. Shields and items like Zarmok's Plated Signet score higher. Other specs are unchanged
+
 ## 1.7.1
 - **Drops from the new Forever dungeons now actually show up.** Questie doesn't know the level of the new bosses yet, so GearScout treated their loot as level -3 gear and threw it all out. When a boss's level is missing, GearScout now goes by the item instead (its item level minus 3, but never below its required level). This fixes Krol'dok Stronghold, The Drowned City, Alcaz Prison, Blackmaw Hold, The Shaper's Terrace, City of Dalaran and the other new dungeons, with or without Questie installed
 
