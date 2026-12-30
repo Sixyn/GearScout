@@ -153,6 +153,16 @@ ns.PROFILES = {
         armor = 0.002 },
 }
 
+-- At level 60 the leveling extras come off: Stamina counts half as much for everyone but tanks
+-- (PvP weights keep it), and these specs get their own level 60 numbers.
+ns.MAX_LEVEL = 60
+ns.ENDGAME_STA = 0.5
+ns.ENDGAME = {
+    -- Affliction's damage over time can crit in Forever and Pandemic doubles it: level 60 guides
+    -- and sims put 1% Crit at 10-12 Spell Power
+    WARLOCK_AFF = { crit = 11 },
+}
+
 -- Which profile each talent tree uses (trees in tab order)
 ns.SPEC_PROFILE = {
     WARRIOR = { "WARRIOR_ARMS", "WARRIOR_FURY", "WARRIOR_PROT" },

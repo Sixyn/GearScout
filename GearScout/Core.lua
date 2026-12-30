@@ -989,6 +989,8 @@ SlashCmdList.GEARSCOUT = function(msg)
         ns.ToggleSources()
     elseif cmd == "boe" then
         ns.SetHideBoE(not GearScoutDB.hideBoE)
+    elseif cmd == "updates" or cmd == "update" then
+        ns.ToggleUpdates()
     elseif cmd == "spec" then
         local pts = ns.TalentPoints()
         Print("Talent points per tree: " .. (pts and table.concat(pts, " / ") or "couldn't read them"))
@@ -1003,6 +1005,6 @@ SlashCmdList.GEARSCOUT = function(msg)
             Print("Scoring as: " .. ns.RoleLabel())
         end)
     else
-        Print("/gs — top 2 upgrades | /gs ui — browse every slot | /gs role — show or set your role | /gs ahead N — look N levels ahead | /gs item [name or Shift-click] — how an item scores | /gs tooltip — comparison on item tooltips on/off | /gs sources — choose sources: quests, dungeon drops, each dungeon (checkboxes) | /gs boe — hide/show Bind on Equip drops | /gs ignored — items you've ignored (right-click an upgrade to ignore it) | /gs ignore [item] — ignore or un-ignore an item | /gs pvp — PvP weights on/off | /gs stats [agi > crit > ...] — show or set your stat order | /gs weapons [dagger ...] — main-hand types | /gs minimap — show/hide the minimap button | /gs spec — talent check | /gs verify — data check  (/gearup works too)")
+        Print("/gs — top 2 upgrades | /gs ui — browse every slot | /gs role — show or set your role | /gs ahead N — look N levels ahead | /gs item [name or Shift-click] — how an item scores | /gs tooltip — comparison on item tooltips on/off | /gs sources — choose sources: quests, dungeon drops, each dungeon (checkboxes) | /gs boe — hide/show Bind on Equip drops | /gs ignored — items you've ignored (right-click an upgrade to ignore it) | /gs ignore [item] — ignore or un-ignore an item | /gs pvp — PvP weights on/off | /gs stats [agi > crit > ...] — show or set your stat order | /gs weapons [dagger ...] — main-hand types | /gs minimap — show/hide the minimap button | /gs updates — new version notices on/off | /gs spec — talent check | /gs verify — data check  (/gearup works too)")
     end
 end

@@ -150,13 +150,21 @@ function ns.SetStatOrder(arg)
 end
 
 ---------------------------------------------------------------------------
--- The profile GearScout scores with: spec profile, then PvP, then your order
+-- The profile GearScout scores with: spec profile, then level 60, then PvP, then your order
 ---------------------------------------------------------------------------
 function ns.EffectiveProfile(base)
     ns.baseProfile = base
     local p = {}
     for k, v in pairs(base) do p[k] = v end
     local tags = {}
+    if UnitLevel("player") >= ns.MAX_LEVEL then
+        local tank = (p.def or 0) > 0 -- only tank profiles value Defense
+        if not tank and p.sta and not ns.IsPvP() then p.sta = p.sta * ns.ENDGAME_STA end
+        for key, extra in pairs(ns.ENDGAME) do
+            if ns.PROFILES[key] == base then for k, v in pairs(extra) do p[k] = v end end
+        end
+        tags[#tags + 1] = "level 60"
+    end
     if ns.IsPvP() then
         for stat, m in pairs(PVP_MULT) do if p[stat] then p[stat] = p[stat] * m end end
         p.sta = math.max(p.sta or 0, PVP_MIN_STA)

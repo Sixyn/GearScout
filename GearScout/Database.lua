@@ -14,6 +14,24 @@ local EXCLUDE = {
 -- Items dropped by more mobs than this are world drops, not dungeon loot.
 local MAX_DROPPERS = 6
 
+-- Raids that aren't open in Forever yet, by area ID: every quest filed under one is skipped, even
+-- if it's missing from the list in Unavailable.lua. Remove a raid here when Blizzard opens it.
+local UNRELEASED_AREA = {
+    [3428] = true, -- Temple of Ahn'Qiraj
+    [3429] = true, -- Ruins of Ahn'Qiraj
+    [3456] = true, -- Naxxramas
+    [1977] = true, -- Zul'Gurub
+    [2677] = true, -- Blackwing Lair
+    [2717] = true, -- Molten Core
+}
+
+-- The quest ID to use in Forever (some Classic quests got new IDs), or nil if you can't do it yet.
+local function LiveQuest(questID, areaID)
+    if ns.UNAVAILABLE_QUESTS[questID] or UNRELEASED_AREA[areaID or 0] then return nil end
+    return ns.REPLACED_QUESTS[questID] or questID
+end
+ns.LiveQuest = LiveQuest
+
 local function Lib()
     local L = rawget(_G, "LibQuestieDB")
     if L and L.Item and L.Quest and L.Npc then return L end
@@ -53,8 +71,9 @@ local function BundledIndex()
     local out = {}
     for i = 1, #B.q, 7 do
         local races, classes = B.q[i + 3], B.q[i + 4]
-        if (races == 0 or Overlaps(races, raceMask)) and (classes == 0 or Overlaps(classes, classBit)) then
-            out[#out + 1] = { id = B.q[i], kind = "quest", questID = B.q[i + 1],
+        local questID = LiveQuest(B.q[i + 1], B.q[i + 6])
+        if questID and (races == 0 or Overlaps(races, raceMask)) and (classes == 0 or Overlaps(classes, classBit)) then
+            out[#out + 1] = { id = B.q[i], kind = "quest", questID = questID,
                               src = "Quest: " .. B.s[B.q[i + 5]], ready = B.q[i + 2],
                               place = ZoneName(B.q[i + 6]), areaID = B.q[i + 6] > 0 and B.q[i + 6] or nil }
         end
@@ -126,13 +145,14 @@ function ns.BuildIndex(onProgress, onDone)
                 for _, qid in ipairs(Item.Get(id, "questRewards") or {}) do
                     local races = Quest.Get(qid, "requiredRaces") or 0
                     local classes = Quest.Get(qid, "requiredClasses") or 0
-                    if (races == 0 or Overlaps(races, raceMask))
+                    local zone = Quest.Get(qid, "zoneOrSort") or 0
+                    local questID = LiveQuest(qid, zone)
+                    if questID and (races == 0 or Overlaps(races, raceMask))
                        and (classes == 0 or Overlaps(classes, classBit)) then
                         local ql = Quest.Get(qid, "questLevel") or 0
                         local qr = Quest.Get(qid, "requiredLevel") or 0
-                        local zone = Quest.Get(qid, "zoneOrSort") or 0
                         out[#out + 1] = {
-                            id = id, kind = "quest", questID = qid,
+                            id = id, kind = "quest", questID = questID,
                             src = "Quest: " .. (Quest.Get(qid, "name") or qid),
                             ready = math.max(ql, qr),
                             place = ZoneName(zone, dungeons),

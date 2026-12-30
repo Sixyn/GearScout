@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0
+- **No more gear from raids that aren't out yet.** GearScout already skipped raid drops, but still suggested raid *quest* rewards: Naxxramas sets (Plagueheart and the rest), Ahn'Qiraj sets (Doomcaller's and the rest), Zul'Gurub's Paragons of Power, Thunderfury, Atiesh and more. All quests Questie lists as not available in Forever yet are now left out, with or without Questie installed. If one is in your quest log, it still shows
+- **Level 60 stat weights:** once you're 60, Stamina counts half as much for DPS and healers (it was set high for leveling). Tanks and PvP weights keep it. Affliction Warlocks also value Crit more, since their damage over time can crit
+- **Dungeon Set 2 (Tier 0.5)** quests use their new Forever quest IDs, so finished ones stop being suggested
+- **Get told when a new version is out:** GearScout prints a line in your chat log when a newer version is available, once per login until you update. Addons can't check the internet, so it finds out from guild and group members who already have the newer version. Only version numbers are shared, over the game's hidden addon channel; nobody else sees anything in chat. This works from 1.9.0 on, so older versions won't show it
+- `/gs updates` turns the notices (and the sharing) off or back on
+
 ## 1.7.2
 - **Protection Warriors: block value counts for more.** 1 block value is now worth 0.3 points (was 0.1), since it takes damage off every hit you block and adds up when tanking several mobs. Shields and items like Zarmok's Plated Signet score higher. Other specs are unchanged
 

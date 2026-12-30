@@ -21,3 +21,13 @@ git clone --depth 1 https://github.com/cmangos/classic-db
 zcat classic-db/Full_DB/*.sql.gz > classic.sql
 python3 tools/droprates.py classic.sql
 ```
+
+# Rebuilding Unavailable.lua
+
+`Unavailable.lua` lists quests that aren't available in Forever yet. Rebuild it from Questie's source when
+Blizzard opens a new raid or phase, and take the raid out of `UNRELEASED_AREA` in `GearScout/Database.lua`:
+
+```
+git clone --depth 1 https://github.com/Questie/Questie
+python3 tools/unavailable.py Questie
+```
